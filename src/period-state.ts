@@ -1,4 +1,4 @@
-import { currentPeriod } from '../shared/reporting.js';
+import { defaultPeriod } from '../shared/reporting.js';
 import type { Period } from './api';
 
 export const PERIOD_STORAGE_KEY = 'hub-period';
@@ -16,13 +16,14 @@ export function readPersistedPeriodId(search: string, stored: string | null): st
 }
 
 /**
- * The period the dashboard shows: the selected one when it still exists, else the
- * current period (the one containing today), else the first period. Only one period
- * is ever the current period — currentPeriod returns a single match — so the
- * "Current" label in the period dropdown can never mark two periods.
+ * The period the dashboard shows: the selected one when it still exists, else
+ * the default period — the Financial year period containing today (2026
+ * Financial Year), so a bare direct link lands on the financial-year figures
+ * instead of the current fortnight. An explicit ?period= link or stored choice
+ * still wins, because it is passed in as periodId and matched first.
  */
 export function resolveSelectedPeriod(periods: Period[], periodId: string, today: string): Period | undefined {
-  return periods.find(period => period.id === periodId) ?? currentPeriod(periods, today) ?? periods[0];
+  return periods.find(period => period.id === periodId) ?? defaultPeriod(periods, today);
 }
 
 /** The query string carrying a selected period, for direct links. Empty when nothing is selected. */

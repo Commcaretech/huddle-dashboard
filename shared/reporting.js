@@ -25,6 +25,17 @@ export function currentPeriod(periods, today) {
     Number(a.kind === 'Financial year') - Number(b.kind === 'Financial year') ||
     b.start.localeCompare(a.start) || a.end.localeCompare(b.end) || a.id.localeCompare(b.id))[0];
 }
+/**
+ * The default reporting period for a fresh visit: the Financial year period
+ * containing today (e.g. 2026 Financial Year, 1 Apr 2026 – 31 Mar 2027),
+ * so a bare direct link lands on the financial-year figures instead of the
+ * current fortnight. Falls back to the current period, then the first period.
+ * @template {{id:string,start:string,end:string,kind:string}} T @param {T[]} periods @param {string} today */
+export function defaultPeriod(periods, today) {
+  return periods.filter(period => period.kind === 'Financial year' && period.start <= today && period.end >= today)
+    .sort((a,b) => b.start.localeCompare(a.start) || a.id.localeCompare(b.id))[0]
+    ?? currentPeriod(periods, today) ?? periods[0];
+}
 /** @typedef {{key:string, label:string, required?:boolean, type?:'money'|'percent'|'quantity'|'url'|'date'}} Field */
 /** @typedef {{item:string, date:string, due:string, categories:readonly string[], statuses:readonly string[], fields:Field[]}} Module */
 /** @type {Record<string, Module>} */

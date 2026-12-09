@@ -26,11 +26,18 @@ describe('resolveSelectedPeriod', () => {
     // 9 Dec 2026 sits inside both periods; the current period is December Huddle 1.
     expect(resolveSelectedPeriod(periods, 'fy-2026', '2026-12-09')?.id).toBe('fy-2026');
   });
-  it('defaults to the current period when nothing was selected', () => {
-    expect(resolveSelectedPeriod(periods, '', '2026-12-09')?.id).toBe('dec-huddle-1');
+  it('defaults to the financial year when nothing was selected', () => {
+    // A bare direct link lands on 2026 Financial Year, not December Huddle 1.
+    expect(resolveSelectedPeriod(periods, '', '2026-12-09')?.id).toBe('fy-2026');
   });
-  it('falls back to the current period when the selected one no longer exists', () => {
-    expect(resolveSelectedPeriod(periods, 'deleted-period', '2026-12-09')?.id).toBe('dec-huddle-1');
+  it('falls back to the financial year when the selected one no longer exists', () => {
+    expect(resolveSelectedPeriod(periods, 'deleted-period', '2026-12-09')?.id).toBe('fy-2026');
+  });
+  it('falls back to the current fortnight when no financial year contains today', () => {
+    const fortnights: Period[] = [
+      { id: 'dec-huddle-1', name: 'December Huddle 1', kind: 'Fortnightly', start: '2026-11-30', end: '2026-12-13' }
+    ];
+    expect(resolveSelectedPeriod(fortnights, '', '2026-12-09')?.id).toBe('dec-huddle-1');
   });
   it('falls back to the first period when no period contains today', () => {
     expect(resolveSelectedPeriod(periods, '', '2027-06-01')?.id).toBe('fy-2026');
