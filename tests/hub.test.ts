@@ -9,7 +9,7 @@ import { demoSubject,seedDemo } from '../server/db/seed.js';
 import { createApp } from '../server/app.js';
 import { canManage,canWrite,centreScope,loadActor } from '../server/permissions.js';
 import { normalisedMetric } from '../server/integrations/contracts.js';
-import { addDays,currentPeriod,dateWindow,fiscalYear,fortnight,singaporeToday,tabs } from '../shared/reporting.js';
+import { addDays,currentPeriod,dateWindow,defaultPeriod,fiscalYear,fortnight,singaporeToday,tabs } from '../shared/reporting.js';
 
 const origin='http://127.0.0.1:5173';
 let connection:Awaited<ReturnType<typeof connectDemo>>;
@@ -58,6 +58,7 @@ describe('reporting dates',()=>{
       await migrate('0002_staff_reporting');
       const {rows:dates}=await db.query<{id:string;name:string;kind:string;start:string;end:string}>('select id,name,kind,start::text,"end"::text from reporting_periods');
       expect(currentPeriod(dates,'2026-12-09')).toEqual({id:week.id,name:'Week 1',kind:'Custom',start:'2026-11-27',end:'2026-12-25'});
+      expect(defaultPeriod(dates,'2026-12-09')).toEqual(dates.find(period=>period.kind==='Financial year'));
       expect((await db.query('select code,area from centres order by code')).rows).toEqual([
         {code:'GLOWBB',area:'Bukit Batok'},{code:'GLOW_NY',area:'Nanyang'},{code:'SEENBB',area:'Bukit Batok'},{code:'SEEN_NY',area:'Nanyang'}
       ]);
