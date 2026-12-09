@@ -11,6 +11,7 @@ import { glowReportTabs, hasIntegratedData, integratedQuery } from './Integrated
 import { Badge, Empty, Failure, Field, Loading } from './ui';
 import './styles.css';
 import { IntegrationAccessProvider, useIntegrationAccess } from './integration-access';
+import { PERIOD_QUERY_PARAM, PERIOD_STORAGE_KEY, readPersistedPeriodId, resolveSelectedPeriod } from './period-state';
 
 const icons=[BarChart3,ClipboardCheck,Activity,Users,HeartPulse,Dumbbell,Palette,Radio,Users,GraduationCap,Package,CalendarDays,LayoutDashboard];
 const groups=['Performance','Programmes','Operations','Planning'];
@@ -27,7 +28,7 @@ function useRoute() {
   const read=()=>window.location.pathname.replace(/^\/+|\/+$/g,'')||tabs[0].id;
   const [route,setRoute]=useState(read);
   useEffect(()=>{const update=()=>setRoute(read());window.addEventListener('popstate',update);return ()=>window.removeEventListener('popstate',update);},[]);
-  return {route,go:(path:string)=>{if(path!==route){window.history.pushState(null,'','/'+path);setRoute(path);window.scrollTo(0,0);}}};
+  return {route,go:(path:string)=>{if(path!==route){window.history.pushState(null,'','/'+path+window.location.search);setRoute(path);window.scrollTo(0,0);}}};
 }
 function WorkspaceShell({workspace,loadingWorkspace,workspaceError,retryWorkspace,dark,toggleTheme}:{
   workspace?:Workspace;loadingWorkspace:boolean;workspaceError:unknown;retryWorkspace:()=>void;
@@ -39,7 +40,7 @@ function WorkspaceShell({workspace,loadingWorkspace,workspaceError,retryWorkspac
   const [collapsed,setCollapsed]=useState(false);
   const [mobile,setMobile]=useState(false);
   const [centre,setCentre]=useState('');
-  const [periodId,setPeriodId]=useState('');
+  const [periodId,setPeriodId]=useState(()=>readPersistedPeriodId(window.location.search,localStorage.getItem(PERIOD_STORAGE_KEY)));
   const [presenting,setPresenting]=useState(false);
   const [toast,setToast]=useState('');
   const [sourceStatus,setSourceStatus]=useState(false);
@@ -56,7 +57,7 @@ function WorkspaceShell({workspace,loadingWorkspace,workspaceError,retryWorkspac
   const centreLabel=selectedCentre?.name??(area?areaLabels[area]:combinedLabel);
   const years=[...new Set(allPeriods.map(item=>fiscalYear(item.start,fiscalStart)))].sort((a,b)=>b-a);
   const current=currentPeriod(allPeriods,singaporeToday());
-  const period=allPeriods.find(item=>item.id===periodId)??current??allPeriods[0];
+  const period=resolveSelectedPeriod(allPeriods,periodId,singaporeToday());
   const isActions=route==='actions';
   const isSettings=admin&&(route==='settings'||route==='data-sources');
   const reports=useQueries({queries:presenting&&period?tabs.map(item=>reportQuery(item.id,centreId,area,period.id)):[]});
@@ -75,6 +76,18 @@ function WorkspaceShell({workspace,loadingWorkspace,workspaceError,retryWorkspac
     void queryClient.invalidateQueries();
   }
   useEffect(()=>{if(!toast)return;const timeout=window.setTimeout(()=>setToast(''),3500);return ()=>window.clearTimeout(timeout);},[toast]);
+  // Keep the selected period across direct links and reloads: store it locally and
+  // carry it in the URL, so a fresh visit restores it instead of the current period.
+  useEffect(()=>{
+    if(!periodId||!allPeriods.some(item=>item.id===periodId)) return;
+    localStorage.setItem(PERIOD_STORAGE_KEY,periodId);
+    const params=new URLSearchParams(window.location.search);
+    if(params.get(PERIOD_QUERY_PARAM)!==periodId){
+      params.set(PERIOD_QUERY_PARAM,periodId);
+      const query=params.toString();
+      window.history.replaceState(null,'',window.location.pathname+(query?'?'+query:''));
+    }
+  },[periodId,allPeriods]);
   useEffect(()=>{
     if(!presenting)return;
     const onKey=(event:KeyboardEvent)=>{
