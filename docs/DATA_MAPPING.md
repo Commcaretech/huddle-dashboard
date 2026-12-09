@@ -12,3 +12,27 @@ Map each source alias exactly to one configured centre. Quarantine unknown alias
 | Missing data | A reported zero is numeric zero. A missing or unavailable observation lacks an accepted value. Keep unit and methodology visible. |
 
 For the upcoming Excel/CSV workflow, require preview, duplicate review, selected worksheet, explicit mapping and confirmation. Keep the legacy files as source records. Existing `server/validation.js` and its tests describe the old template rules, which are distinct from the normalised contract.
+
+## CSV upload for staff-entered figures
+
+On any tab with staff-entered figures (KPI Performance, Participant Profiles,
+Health Data, Fitness, H.ART, Media, Manpower, Training), use **Upload figures
+(CSV)** below the Add buttons. The file has one row per figure:
+
+| Column | Meaning |
+| --- | --- |
+| `centre_code` | Centre code or name. Matching ignores case, spaces and underscores, so `GLOW_BB`, `GLOWBB` and “GLOW Bukit Batok” are the same centre. |
+| `category` | The measure group, for example `KPI`, `Centre totals`, `Age group`, `Fitness`, `SPPB`, `Staffing`. Leave blank only when the tab has a single group. |
+| `title` | Measure name. For KPI and Fitness this is the figure's name; for age/gender groups it is the band or category. |
+| Other columns | The group's fields from `shared/manual-reporting.js`, for example `actual`, `target`, `unit` for KPI, or `registered`, `unique`, `attendance`, `repeat`, `new`, `returning` for participant totals. |
+
+Rules: blank cells mean no value was supplied and are never stored as zero;
+`target` is optional and stays blank when no target exists; at most 200 rows
+per file. The preview marks each row **New** or **Update**: re-uploading a
+figure with the same centre, category and measure name updates the existing
+record instead of duplicating it. Leave entries are not uploaded (they need
+start and end dates) — add them with the form. Area totals must say so in
+the title, for example “Programmes (Bukit Batok area total)”, because they
+are filed under one centre in that area. A verified sample is available from
+the **Load verified sample figures** button on KPI Performance, Participant
+Profiles and Fitness (ESGHub FY2026 to 7 Dec 2026; `docs/sample-kpi-upload.csv`).

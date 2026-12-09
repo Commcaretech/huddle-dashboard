@@ -19,6 +19,7 @@ Open [http://127.0.0.1:5173](http://127.0.0.1:5173). Demo mode is loopback-only,
 - Managed centre, period and branding settings in a shared workspace.
 - Manual create, edit, archive and restore for practices and challenges, developments, training and logistics. Developments share one record across recent, upcoming and roadmap views.
 - Conclusions on each tab, with validated action fields, a global action tracker, status history and unresolved actions carried across reporting periods.
+- CSV upload for staff-entered figures (template, verified sample, preview, and New/Update duplicate review) on KPI, participant, health, fitness, H.ART, media, manpower and training tabs, with figures shown as number cards and a Bukit Batok vs Nanyang split.
 - Read-only Data Sources registry, normalised metric contract and initial integration persistence. Analytical tabs surface unavailable states until approved data flows exist.
 
 ## Repository layout

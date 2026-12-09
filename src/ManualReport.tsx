@@ -3,6 +3,8 @@ import { areaLabels } from '../shared/reporting.js';
 import { assessmentNames, assessmentStatus, manualReports } from '../shared/manual-reporting.js';
 import { api, dateLabel, type Centre, type Entry, type Period, type Report } from './api';
 import { Badge, Field, Modal, SaveForm, value } from './ui';
+import { CsvUpload } from './CsvUpload';
+import { ManualStatCards } from './StatCards';
 
 const number = new Intl.NumberFormat('en-SG',{maximumFractionDigits:4});
 
@@ -35,7 +37,9 @@ export function ManualReport({tab,report,centres,period,presenting,compare,edita
     <div className="panel-heading"><h2>{presenting&&compare&&report.manual.length?'Bukit Batok and Nanyang comparison':'Staff-entered figures'}</h2></div>
     {tab==='hart'&&<p className="muted">Works completed counts finished pieces documented by facilitators during the reporting period. Count each piece once, including jointly produced works.</p>}
     {tab==='health-data'&&!presenting&&<p className="muted">SPPB is scored from 0 to 12 points and MMSE from 0 to 30 points. Enter the full assessment name and unit for GT and LC. Status colours use the approved thresholds recorded with each average.</p>}
+    <ManualStatCards tab={tab} rows={report.manual} centres={centres} />
     {editable&&<div className="entry-buttons manual-commands">{groups.map(group=><button key={group.category} onClick={()=>setForm({category:group.category})}>Add {group.label}</button>)}</div>}
+    {editable&&!presenting&&<CsvUpload tab={tab} period={period} centres={centres.filter(centre=>centre.active)} existing={report.manual} refresh={refresh} />}
     {!report.manual.length?<p className="muted">No staff-entered figures for this selection.</p>:presenting&&compare?
       <div className="area-comparison">{(['Bukit Batok','Nanyang','Other'] as const).map(area=>{
         const rows=report.manual.filter(row=>centres.some(centre=>centre.id===row.centreId&&centre.area===area));
