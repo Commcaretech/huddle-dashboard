@@ -1,12 +1,14 @@
 # Neon setup
 
+Existing workspaces upgrading to staff reporting should run `npm.cmd run db:migrate` from this checkout with the direct owner connection in `DATABASE_URL_UNPOOLED`. This applies [0002_staff_reporting.sql](../migrations/0002_staff_reporting.sql) and records it in the Drizzle migration journal. It adds centre areas and deletion markers, registers missing Nanyang centres for workspaces with Bukit Batok centres, and corrects the saved Week 1 period type while preserving its dates. If your runtime role has a custom name, grant it `UPDATE` on `public.reporting_periods`.
+
 ## Browser setup
 
 1. Open [neon.tech](https://console.neon.tech/) and choose the project, branch and database used by Vercel.
 2. Click **SQL Editor** and open a new query. Select the database owner if the editor shows a role selector.
 3. Open [neon-browser-setup.sql](neon-browser-setup.sql), copy the entire file, paste it in the editor and click **Run**. Edit the organisation name at the top if this is a new database.
 4. Check the results for **Shared workspace available**. The script initialises a fresh database or reuses a single existing organisation. It can be rerun. If an existing database has multiple organisations and no shared workspace, set the intended UUID in `preferred_org`.
-5. If the Vercel runtime role still needs to be created or granted access, use the role SQL below. You can generate the role password in your password manager.
+5. Run `npm.cmd run db:migrate` from the checkout with the direct owner connection to apply any later migrations. If the runtime role still needs to be created or granted access, use the role SQL below.
 
 ## PowerShell setup
 
@@ -20,7 +22,7 @@ npm.cmd run db:migrate
 if ($LASTEXITCODE -eq 0) { npm.cmd run db:setup }
 ```
 
-Expect `Migrations applied.` and `Shared workspace available.` The migration applies [0000_productive_robin_chapel.sql](../migrations/0000_productive_robin_chapel.sql) through the Drizzle journal. Setup reuses the organisation if exactly one already exists and preserves existing records. For a database containing multiple organisations, query `SELECT id, name FROM public.organisations;` in Neon SQL Editor, then set `$env:BOOTSTRAP_ORGANISATION_ID` to the intended ID before rerunning setup.
+Expect `Migrations applied.` and `Shared workspace available.` The command applies pending migrations through the Drizzle journal. Setup reuses the organisation if exactly one already exists and preserves existing records. For a database containing multiple organisations, query `SELECT id, name FROM public.organisations;` in Neon SQL Editor, then set `$env:BOOTSTRAP_ORGANISATION_ID` to the intended ID before rerunning setup.
 
 The shared workspace is used for all reads, writes and audit attribution. Keep the owner URL and bootstrap values on the workstation. Put the pooled runtime connection in Vercel as described below.
 
@@ -56,7 +58,7 @@ TO huddle_app;
 
 GRANT UPDATE ON
   public.organisations, public.application_settings, public.centres,
-  public.user_profiles, public.report_entries, public.action_items
+  public.user_profiles, public.reporting_periods, public.report_entries, public.action_items
 TO huddle_app;
 
 GRANT DELETE ON public.user_centre_permissions, public.centre_aliases TO huddle_app;

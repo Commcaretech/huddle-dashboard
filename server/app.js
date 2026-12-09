@@ -29,7 +29,8 @@ export function createApp(db, config) {
     res.set('Cache-Control','no-store');
     if (['GET','HEAD','OPTIONS'].includes(req.method)) return next();
     if (!config.allowedOrigins.includes(req.get('origin'))) return res.status(403).json({error:'Request origin is not allowed.'});
-    if (!req.is('application/json')) return res.status(415).json({error:'Use a JSON request.'});
+    const json = req.is('application/json');
+    if (!json && !(req.method==='DELETE' && json===null)) return res.status(415).json({error:'Use a JSON request.'});
     next();
   });
   app.use('/api',rateLimit({windowMs:60000,limit:240,standardHeaders:'draft-8',legacyHeaders:false,

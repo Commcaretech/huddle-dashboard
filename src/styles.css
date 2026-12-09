@@ -193,3 +193,13 @@ dialog::backdrop { background:#061711a8; }
   .standalone { margin:6vh 12px 0; }
 }
 @media(max-width:820px) { .sidebar { visibility:hidden; } .mobile-open .sidebar { visibility:visible; } }
+.coverage-banner { margin-bottom: 1rem; padding: .75rem 1rem; border-inline-start: 3px solid #43827a; background: rgba(67, 130, 122, .10); border-radius: .35rem; }
+.presentation-empty { font-size: 1.1rem; }
+.area-comparison { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%, 320px),1fr)); gap: 1rem; }
+.area-comparison section > article + article, .timeline-item + .timeline-item { margin-top: .9rem; }
+.manual-commands, .report-summary { margin-block: .75rem 1rem; }
+.kpi-trend { margin-top: .75rem; }
+.trend-values { display: flex; flex-wrap: wrap; gap: .5rem 1rem; list-style: none; padding: 0; }
+.trend-values strong { display: block; }
+.overdue-date { font-weight: 700; }
+.report-summary caption { text-align: start; padding: .5rem; font-weight: 700; }

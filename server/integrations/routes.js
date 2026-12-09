@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { and,desc,eq } from 'drizzle-orm';
+import { and,desc,eq,isNull } from 'drizzle-orm';
 import { z } from 'zod';
 import { aliases,integrationDatasets,integrationIssues,integrationSnapshots,periods,sources,syncJobs } from '../db/schema.js';
 import { requireAccess,RequestError,log } from '../report-routes.js';
@@ -165,7 +165,7 @@ export function integrationRoutes(db,config) {
       const scope=validateDates(historical?historicalScope(discovered):scopeInput.parse(req.body));
       const queue=[];
       if(historical){
-        const configured=await db.select().from(periods).where(eq(periods.orgId,req.actor.orgId)).orderBy(desc(periods.end));
+        const configured=await db.select().from(periods).where(and(eq(periods.orgId,req.actor.orgId),isNull(periods.deletedAt))).orderBy(desc(periods.end));
         const seen=new Set([scope.from+'|'+scope.to]);
         for(const period of configured){
           const range={centreId:glowCentre,from:period.start,to:period.end>singaporeToday()?singaporeToday():period.end};
@@ -189,7 +189,7 @@ export function integrationRoutes(db,config) {
     const centre=req.actor.centres.find(item=>item.id===centreId&&item.active);
     requireAccess(!!centre);
     if(req.params.key===glowSource&&(alias!==glowCentre||!isGlowHubCentre(centre))) {
-      throw new RequestError(400,'Use glow_bukit_batok and a Hub centre with code GLOW_BB or GLOW_BUKIT_BATOK.');
+      throw new RequestError(400,'Use glow_bukit_batok and an active GLOW Bukit Batok centre.');
     }
     const source=await sourceFor(req.actor,req.params.key,true);
     const record=await db.transaction(async tx=>{

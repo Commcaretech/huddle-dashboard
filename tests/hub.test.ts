@@ -1,5 +1,7 @@
 import { afterAll,beforeAll,describe,expect,it } from 'vitest';
 import { createServer, type Server } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { PGlite } from '@electric-sql/pglite';
 import { and,eq } from 'drizzle-orm';
 import { actionHistory, centres, entries, grants, organisations, users } from '../server/db/schema.js';
 import { connectDemo } from '../server/db/connection.js';
@@ -7,7 +9,7 @@ import { demoSubject,seedDemo } from '../server/db/seed.js';
 import { createApp } from '../server/app.js';
 import { canManage,canWrite,centreScope,loadActor } from '../server/permissions.js';
 import { normalisedMetric } from '../server/integrations/contracts.js';
-import { addDays,dateWindow,fiscalYear,fortnight,singaporeToday,tabs } from '../shared/reporting.js';
+import { addDays,currentPeriod,dateWindow,fiscalYear,fortnight,singaporeToday,tabs } from '../shared/reporting.js';
 
 const origin='http://127.0.0.1:5173';
 let connection:Awaited<ReturnType<typeof connectDemo>>;
@@ -41,6 +43,27 @@ describe('reporting dates',()=>{
     expect(dateWindow('next-two-weeks',{start:'2026-02-15',end:'2026-02-28'})).toEqual({start:'2026-03-01',end:'2026-03-14'});
     expect(dateWindow('next-three-months',{start:'2026-01-16',end:'2026-01-30'})).toEqual({start:'2026-01-31',end:'2026-04-29'});
   });
+  it('upgrades the existing Week 1 and centre data without replacing record IDs',async()=>{
+    const db=new PGlite('memory://');
+    const migrate=async(name:string)=>db.exec(await readFile(new URL(`../migrations/${name}.sql`,import.meta.url),'utf8'));
+    try {
+      await migrate('0000_productive_robin_chapel');
+      await migrate('0001_silent_aqueduct');
+      const {rows:[org]}=await db.query<{id:string}>("insert into organisations (name) values ('Test hub') returning id");
+      const {rows:[bb]}=await db.query<{id:string}>("insert into centres (org_id,code,name) values ($1,'GLOWBB','GLOW BB') returning id",[org.id]);
+      await db.query("insert into centres (org_id,code,name) values ($1,'SEENBB','SEEN BB')",[org.id]);
+      const {rows:[week]}=await db.query<{id:string}>("insert into reporting_periods (org_id,name,kind,start,\"end\") values ($1,'week 1','Fortnightly','2026-11-27','2026-12-25') returning id",[org.id]);
+      await db.query("insert into reporting_periods (org_id,name,kind,start,\"end\") values ($1,'2026 Financial Year','Financial year','2026-04-01','2027-03-31')",[org.id]);
+      await db.query("insert into report_entries (org_id,centre_id,period_id,kind,title,category,status,date) values ($1,$2,$3,'practice','Preserved practice','Outreach','Good practice','2026-12-01')",[org.id,bb.id,week.id]);
+      await migrate('0002_staff_reporting');
+      const {rows:dates}=await db.query<{id:string;name:string;kind:string;start:string;end:string}>('select id,name,kind,start::text,"end"::text from reporting_periods');
+      expect(currentPeriod(dates,'2026-12-09')).toEqual({id:week.id,name:'Week 1',kind:'Custom',start:'2026-11-27',end:'2026-12-25'});
+      expect((await db.query('select code,area from centres order by code')).rows).toEqual([
+        {code:'GLOWBB',area:'Bukit Batok'},{code:'GLOW_NY',area:'Nanyang'},{code:'SEENBB',area:'Bukit Batok'},{code:'SEEN_NY',area:'Nanyang'}
+      ]);
+      expect((await db.query('select centre_id,period_id,title from report_entries')).rows).toEqual([{centre_id:bb.id,period_id:week.id,title:'Preserved practice'}]);
+    } finally { await db.close(); }
+  },30000);
 });
 describe('integration contract',()=>{
   it('accepts explicitly reported zero and rejects missing values and inverted bounds',()=>{
@@ -104,5 +127,102 @@ describe('database and API',()=>{
     expect(canManage(actor.role)).toBe(false);
     expect(canWrite('restricted_viewer')).toBe(false);
     expect(canWrite('hq_viewer')).toBe(false);
+  });
+  it('edits and deletes centres and periods while preserving linked records',async()=>{
+    const centre=await call('/admin/centres','POST',{name:'Correction centre',code:'FIX_ME',area:'Nanyang'});
+    expect(centre.status).toBe(201);
+    const centrePath='/admin/centres/'+centre.data.id;
+    expect((await call(centrePath,'PATCH',{name:'Corrected centre',code:'FIX_ME',area:'Bukit Batok'})).data.area).toBe('Bukit Batok');
+    const input={name:'week 99',kind:'Fortnightly',start:'2026-11-27',end:'2026-12-25'};
+    expect((await call('/admin/periods','POST',input)).status).toBe(400);
+    const period=await call('/admin/periods','POST',{...input,kind:'Custom'});
+    expect(period.data.name).toBe('Week 99');
+    const periodPath='/admin/periods/'+period.data.id;
+    expect((await call(periodPath,'PATCH',{...input,kind:'Custom',name:'Corrected period'})).data.name).toBe('Corrected period');
+    const saved=await call('/entries','POST',{centreId:centre.data.id,periodId:period.data.id,kind:'practice',title:'Retained',category:'HSAR',status:'Good practice',date:input.start,dueDate:null,details:{description:'Retain this underlying record'}});
+    expect(saved.status).toBe(201);
+    expect((await call(centrePath,'DELETE')).status).toBe(200);
+    expect((await call(periodPath,'DELETE')).status).toBe(200);
+    const {data:workspace}=await call('/workspace');
+    expect(workspace.centres.map((item:{id:string})=>item.id)).not.toContain(centre.data.id);
+    expect(workspace.periods.map((item:{id:string})=>item.id)).not.toContain(period.data.id);
+    expect((await call('/reports/good-practices?periodId='+period.data.id)).status).toBe(404);
+    expect(await connection.db.select().from(entries).where(eq(entries.id,saved.data.id))).toHaveLength(1);
+  });
+  it('scopes manual records by area and edits and deletes KPI, participant and manpower figures',async()=>{
+    const {data:workspace}=await call('/workspace');
+    const [period]=workspace.periods;
+    const bb=workspace.centres.find((centre:{code:string})=>centre.code==='GLOW_BB');
+    const ny=workspace.centres.find((centre:{code:string})=>centre.code==='SEEN_NY');
+    const input={kind:'manual',periodId:period.id,date:period.start,dueDate:null};
+    const kpi={...input,tab:'kpi-performance',centreId:bb.id,title:'Sessions',category:'KPI',details:{actual:'0',target:'25',unit:'sessions'}};
+    const created=await call('/entries','POST',kpi);
+    expect(created.status).toBe(201);
+    expect((await call('/entries','POST',kpi)).status).toBe(409);
+    const path='/entries/'+created.data.id;
+    expect((await call(path,'PATCH',{...kpi,details:{...kpi.details,actual:'20'}})).data.details.actual).toBe('20');
+    expect((await call('/entries','POST',{...kpi,centreId:ny.id})).status).toBe(201);
+    const reportPath='/reports/kpi-performance?periodId='+period.id;
+    expect((await call(reportPath+'&area=Bukit+Batok')).data.manual.map((row:{centreId:string})=>row.centreId)).toEqual([bb.id]);
+    expect((await call(reportPath+'&area=Nanyang')).data.manual.map((row:{centreId:string})=>row.centreId)).toEqual([ny.id]);
+    expect((await call(path,'DELETE')).status).toBe(200);
+    expect((await call(reportPath+'&area=Bukit+Batok')).data.manual).toHaveLength(0);
+    expect((await call(path,'PATCH',kpi)).status).toBe(404);
+    expect((await call('/entries','POST',{...kpi,details:{target:'25',unit:'sessions'}})).status).toBe(201);
+    expect((await call('/entries','POST',{...kpi,title:'Empty metric',details:{unit:'sessions'}})).status).toBe(400);
+    const examples=[
+      {tab:'participant-profiles',category:'Centre totals',title:'Centre totals',details:{registered:'30',unique:'12',new:'3',returning:'9'}},
+      {tab:'manpower',category:'Staffing',title:'Facilitator',details:{onDuty:'2',establishment:'4',actual:'3',vacancies:'1'}},
+      {tab:'manpower',category:'Leave',title:'Annual leave',dueDate:period.end,details:{role:'Facilitator',count:'1'}},
+      {tab:'health-data',category:'MMSE',title:'MMSE',details:{average:'27.5',unit:'points'}}
+    ];
+    for (const item of examples) {
+      const record={...input,centreId:ny.id,...item};
+      const saved=await call('/entries','POST',record);
+      expect(saved.status).toBe(201);
+      const entryPath='/entries/'+saved.data.id;
+      expect((await call(entryPath,'PATCH',record)).status).toBe(200);
+      expect((await call(entryPath,'DELETE')).status).toBe(200);
+    }
+  });
+  it('updates a linked action and retains it after deleting its conclusion, and manages direct actions',async()=>{
+    const {data:workspace}=await call('/workspace');
+    const input={centreId:workspace.centres[0].id,periodId:workspace.periods[0].id,tab:'manpower',
+      type:'Discussion and action required',observation:'Review staffing',evidence:'Roster',implications:'Staffing cover',recommendation:'Check availability',owner:'Coordinator',priority:'Normal',dueDate:workspace.periods[0].end};
+    const saved=await call('/conclusions','POST',input);
+    expect(saved.status).toBe(201);
+    expect((await call('/conclusions/'+saved.data.id,'PATCH',{...input,owner:'Centre lead'})).status).toBe(200);
+    const {data:linked}=await call('/actions?tab=manpower');
+    expect(linked.rows[0].owner).toBe('Centre lead');
+    expect((await call('/entries/'+saved.data.id,'DELETE')).status).toBe(200);
+    expect((await call('/reports/manpower?periodId='+input.periodId)).data.conclusions).toHaveLength(0);
+    expect((await call('/actions?tab=manpower')).data.rows[0]).toMatchObject({id:linked.rows[0].id,conclusionId:null});
+    const direct=await call('/actions','POST',{centreId:input.centreId,periodId:input.periodId,tab:'training',description:'Check attendance',owner:'Lead',priority:'Normal',dueDate:input.dueDate});
+    expect(direct.status).toBe(201);
+    const path='/actions/'+direct.data.id;
+    expect((await call(path,'PATCH',{status:'Completed',progress:100,evidence:'Reviewed'})).status).toBe(200);
+    expect((await call(path,'DELETE')).status).toBe(200);
+    expect((await call('/actions?tab=training&status=All+actions')).data.rows).toHaveLength(0);
+  });
+  it.each([
+    ['practice','good-practices','Outreach','Good practice',{description:'Observation'}],
+    ['development','recent-developments','Other','Planned',{description:'Milestone'}],
+    ['training','training','Core training','Scheduled',{description:'Training objective'}],
+    ['logistics','logistics','Maintenance','Submitted',{description:'Reason',quantity:'1',estimate:'12.50'}]
+  ])('edits and deletes %s records',async(kind,tab,category,status,details)=>{
+    const {data:workspace}=await call('/workspace');
+    const [period]=workspace.periods;
+    const centre=workspace.centres.find((item:{code:string})=>item.code==='GLOW_NY');
+    const input={centreId:centre.id,periodId:period.id,kind,title:'Original title',category,status,date:period.start,dueDate:null,details};
+    const saved=await call('/entries','POST',input);
+    expect(saved.status).toBe(201);
+    const path='/entries/'+saved.data.id;
+    expect((await call(path,'PATCH',{...input,title:'Corrected title'})).status).toBe(200);
+    const report='/reports/'+tab+'?periodId='+period.id+'&centreId='+centre.id;
+    const listed=(await call(report)).data;
+    expect(listed.rows[0].title).toBe('Corrected title');
+    if (kind==='logistics') expect(listed.totals).toEqual([{status:'Submitted',count:1,estimate:'12.50',actual:null}]);
+    expect((await call(path,'DELETE')).status).toBe(200);
+    expect((await call(report)).data.rows).toHaveLength(0);
   });
 });

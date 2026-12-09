@@ -59,7 +59,7 @@ function GlowControls({source,workspace,operatorKey,refresh}:{source:Source;work
   const today=singaporeToday();
   const [from,setFrom]=useState(workspace.periods[0]?.start??today.slice(0,7)+'-01');
   const [to,setTo]=useState([workspace.periods[0]?.end??today,today].sort()[0]);
-  const active=workspace.centres.filter(item=>item.active&&['GLOW_BB','GLOW_BUKIT_BATOK'].includes(item.code.toUpperCase()));
+  const active=workspace.centres.filter(item=>item.active&&['GLOWBB','GLOW_BB','GLOW_BUKIT_BATOK'].includes(item.code.toUpperCase()));
   const mapped=source.aliases?.find(item=>item.alias==='glow_bukit_batok');
   const pending=source.history?.find(item=>item.status==='running');
   const ready=source.configured&&!!mapped&&source.enabled&&!!source.definitions?.length;
@@ -94,7 +94,7 @@ function GlowControls({source,workspace,operatorKey,refresh}:{source:Source;work
         active.length?<SaveForm label="Save mapping" onDone={refresh}
           onSave={data=>call(glowPath+'/aliases','POST',{alias:'glow_bukit_batok',centreId:value(data,'centre')})}>
           <Field label="GLOW Bukit Batok Hub centre"><select name="centre">{active.map(centre=><option key={centre.id} value={centre.id}>{centre.name}</option>)}</select></Field>
-        </SaveForm>:<p>Create an active GLOW Bukit Batok centre with code GLOW_BB or GLOW_BUKIT_BATOK.</p>}
+        </SaveForm>:<p>Create an active GLOW Bukit Batok centre to map this source.</p>}
     </details>
     <div className="form-grid">
       <Field label="Start date (inclusive)"><input type="date" max={today} value={from} onChange={event=>{setFrom(event.target.value);setPreview(undefined);}}/></Field>

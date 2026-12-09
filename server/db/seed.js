@@ -15,8 +15,10 @@ export async function seedDemo(db) {
     await tx.insert(settings).values({ orgId:demoId });
     await tx.insert(users).values({orgId:demoId,subject:demoSubject,name:'Demo administrator',role:'hq_admin'});
     const [nanyang, bukitBatok] = await tx.insert(centres).values([
-      {orgId:demoId,code:'SEEN_NY',name:'SEEN Nanyang'},
-      {orgId:demoId,code:'GLOW_BB',name:'GLOW Bukit Batok'}
+      {orgId:demoId,code:'SEEN_NY',name:'SEEN Nanyang',area:'Nanyang'},
+      {orgId:demoId,code:'GLOW_BB',name:'GLOW Bukit Batok',area:'Bukit Batok'},
+      {orgId:demoId,code:'GLOW_NY',name:'GLOW Nanyang',area:'Nanyang'},
+      {orgId:demoId,code:'SEEN_BB',name:'SEEN Bukit Batok',area:'Bukit Batok'}
     ]).returning();
     const [period] = await tx.insert(periods).values([
       {orgId:demoId,name:'Current fortnight',kind:'Fortnightly',...dates},

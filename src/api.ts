@@ -1,4 +1,4 @@
-export type Centre = {id:string; name:string; code:string; active:boolean};
+export type Centre = {id:string; name:string; code:string; active:boolean; area:string};
 export type Period = {id:string; name:string; kind:string; start:string; end:string};
 export type Role = 'hq_admin' | 'hq_viewer' | 'centre_manager' | 'centre_staff' | 'restricted_viewer';
 export type Workspace = {
@@ -9,7 +9,7 @@ export type Entry = {
   id:string; centreId:string; periodId:string; kind:string; title:string; category:string;
   status:string; date:string; dueDate:string|null; details:Record<string,string|boolean>; archived:boolean;
 };
-export type Report = {window:{start:string;end:string}; rows:Entry[]; conclusions:Entry[]; hasMore:boolean};
+export type Report = {window:{start:string;end:string}; rows:Entry[]; conclusions:Entry[]; manual:Entry[]; history:Entry[]; historicalPeriods:Period[]; totals:{status:string;count:number;estimate?:string;actual?:string}[]; expiries:Entry[]; hasMore:boolean};
 export type Action = {
   id:string; centreId:string; periodId:string; description:string; tab:string; owner:string; dueDate:string;
   priority:string; status:string; progress:number; evidence:string; completedAt:string|null; createdAt:string;
@@ -36,7 +36,13 @@ export function params(values:Record<string,string|number|undefined>) {
   for (const [key,value] of Object.entries(values)) if (value !== undefined && value !== '') result.set(key,String(value));
   return '?' + result.toString();
 }
+const fullDate = new Intl.DateTimeFormat('en-SG',{day:'numeric',month:'short',year:'numeric',timeZone:'Asia/Singapore'});
+const monthDate = new Intl.DateTimeFormat('en-SG',{month:'short',year:'numeric',timeZone:'Asia/Singapore'});
 export function dateLabel(date:string) {
-  return new Intl.DateTimeFormat('en-SG',{day:'numeric',month:'short',year:'numeric',timeZone:'Asia/Singapore'}).format(new Date(date));
+  const value = new Date(date);
+  return Number.isNaN(+value)?date:fullDate.format(value);
+}
+export function monthLabel(month:string) {
+  return /^\d{4}-(0[1-9]|1[0-2])$/.test(month)?monthDate.format(new Date(month+'-01')):month;
 }
 export const canWrite = (role:Role) => ['hq_admin','centre_manager','centre_staff'].includes(role);

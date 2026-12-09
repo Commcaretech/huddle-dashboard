@@ -17,6 +17,14 @@ export const tabs = /** @type {const} */ ([
 export const priorities = /** @type {const} */ (['Low', 'Normal', 'High', 'Urgent']);
 export const actionStatuses = /** @type {const} */ (['Pending', 'In progress', 'Blocked', 'Completed']);
 export const periodKinds = /** @type {const} */ (['Fortnightly', 'Monthly', 'Quarterly', 'Annual', 'Financial year', 'Custom', 'Year to date']);
+export const areas = /** @type {const} */ (['Bukit Batok', 'Nanyang', 'Other']);
+export const areaLabels = {'Bukit Batok':'Bukit Batok (GLOW BB + SEEN BB)', Nanyang:'Nanyang (GLOW NY + SEEN NY)', Other:'Other centres'};
+/** @template {{id:string,start:string,end:string,kind:string}} T @param {T[]} periods @param {string} today */
+export function currentPeriod(periods, today) {
+  return periods.filter(period => period.start <= today && period.end >= today).sort((a,b) =>
+    Number(a.kind === 'Financial year') - Number(b.kind === 'Financial year') ||
+    b.start.localeCompare(a.start) || a.end.localeCompare(b.end) || a.id.localeCompare(b.id))[0];
+}
 /** @typedef {{key:string, label:string, required?:boolean, type?:'money'|'percent'|'quantity'|'url'|'date'}} Field */
 /** @typedef {{item:string, date:string, due:string, categories:readonly string[], statuses:readonly string[], fields:Field[]}} Module */
 /** @type {Record<string, Module>} */
@@ -34,7 +42,7 @@ export const modules = {
     fields: [{key:'description', label:'Training objective', required:true}, {key:'owner', label:'Staff or team'}, {key:'cost', label:'Cost (SGD)', type:'money'}, {key:'outcome', label:'Learning outcomes'}, {key:'application', label:'Post-training application'}, {key:'progress', label:'Progress (%)', type:'percent'}]
   },
   logistics: {
-    item: 'logistics request', date: 'Request date', due: 'Expected completion', categories: ['Furniture replacement', 'Laptop procurement', 'Equipment procurement', 'Equipment servicing', 'Repairs', 'Maintenance', 'Other'], statuses: ['Submitted', 'Approved', 'Rejected', 'In procurement', 'Completed'],
+    item: 'logistics request', date: 'Request date', due: 'Needed by', categories: ['Furniture replacement', 'Laptop procurement', 'Equipment procurement', 'Equipment servicing', 'Repairs', 'Maintenance', 'Other'], statuses: ['Submitted', 'Approved', 'Rejected', 'In procurement', 'Completed'],
     fields: [{key:'description', label:'Reason', required:true}, {key:'quantity', label:'Quantity', type:'quantity', required:true}, {key:'estimate', label:'Estimated cost (SGD)', type:'money'}, {key:'actual', label:'Actual cost (SGD)', type:'money'}, {key:'owner', label:'Responsible staff'}, {key:'document', label:'Approved document link', type:'url'}]
   }
 };

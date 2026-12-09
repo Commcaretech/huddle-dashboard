@@ -17,8 +17,9 @@ export const settings = pgTable('application_settings', {
 export const centres = pgTable('centres', {
   id: id(), orgId: uuid('org_id').notNull().references(() => organisations.id),
   code: text().notNull(), name: text().notNull(), active: boolean().default(true).notNull(),
+  area: text().default('Other').notNull(), deletedAt: timestamp('deleted_at', { withTimezone: true }),
   createdAt: createdAt(), updatedAt: updatedAt()
-}, t => [unique().on(t.orgId, t.code), unique().on(t.orgId, t.id)]);
+}, t => [uniqueIndex('centres_live_code').on(t.orgId,t.code).where(sql`${t.deletedAt} is null`), unique().on(t.orgId, t.id)]);
 export const users = pgTable('user_profiles', {
   id: id(), orgId: uuid('org_id').notNull().references(() => organisations.id),
   subject: text().notNull().unique(), name: text().notNull(), role: role().notNull(),
@@ -34,21 +35,27 @@ export const grants = pgTable('user_centre_permissions', {
 export const periods = pgTable('reporting_periods', {
   id: id(), orgId: uuid('org_id').notNull().references(() => organisations.id),
   name: text().notNull(), kind: text().notNull(), start: date().notNull(), end: date().notNull(),
+  deletedAt: timestamp('deleted_at', { withTimezone: true }),
   createdAt: createdAt()
-}, t => [unique().on(t.orgId, t.kind, t.start, t.end), unique().on(t.orgId, t.id), check('period_dates', sql`${t.end} >= ${t.start}`)]);
+}, t => [uniqueIndex('reporting_periods_live_window').on(t.orgId, t.kind, t.start, t.end).where(sql`${t.deletedAt} is null`), unique().on(t.orgId, t.id), check('period_dates', sql`${t.end} >= ${t.start}`)]);
 export const entries = pgTable('report_entries', {
   id: id(), orgId: uuid('org_id').notNull(), centreId: uuid('centre_id').notNull(), periodId: uuid('period_id').notNull(),
   kind: text().notNull(), title: text().notNull(), category: text().notNull(), status: text().notNull(),
   date: date().notNull(), dueDate: date('due_date'), details: jsonb().default({}).notNull(),
-  archived: boolean().default(false).notNull(), createdAt: createdAt(), updatedAt: updatedAt()
+  archived: boolean().default(false).notNull(), createdAt: createdAt(), updatedAt: updatedAt(),
+  deletedAt: timestamp('deleted_at', { withTimezone: true })
 }, t => [
   foreignKey({ columns: [t.orgId, t.centreId], foreignColumns: [centres.orgId, centres.id] }),
   foreignKey({ columns: [t.orgId, t.periodId], foreignColumns: [periods.orgId, periods.id] }),
-  index().on(t.orgId, t.centreId, t.kind, t.date), index().on(t.orgId, t.periodId)
+  index().on(t.orgId, t.centreId, t.kind, t.date), index().on(t.orgId, t.periodId),
+  uniqueIndex('report_entries_manual_measure').on(t.orgId,t.periodId,t.centreId,t.status,t.category,
+    sql`(case when ${t.category} in ('Centre totals','H.ART','Training coverage','SPPB','MMSE','GT','LC') then '' else lower(${t.title}) end)`)
+    .where(sql`${t.kind} = 'manual' and ${t.category} <> 'Leave' and ${t.deletedAt} is null`)
 ]);
 export const actions = pgTable('action_items', {
   id: id(), orgId: uuid('org_id').notNull(), centreId: uuid('centre_id').notNull(), periodId: uuid('period_id').notNull(),
-  conclusionId: uuid('conclusion_id').notNull().unique().references(() => entries.id),
+  conclusionId: uuid('conclusion_id').unique().references(() => entries.id),
+  deletedAt: timestamp('deleted_at', { withTimezone: true }),
   tab: text().notNull(), description: text().notNull(), owner: text().notNull(), dueDate: date('due_date').notNull(),
   priority: text().notNull(), status: text().default('Pending').notNull(),
   progress: integer().default(0).notNull(), evidence: text().default('').notNull(),

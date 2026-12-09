@@ -1,4 +1,4 @@
-import { and,desc,eq } from 'drizzle-orm';
+import { and,desc,eq,isNull } from 'drizzle-orm';
 import { aliases,integrationSnapshots,periods,syncJobs } from '../db/schema.js';
 import { singaporeToday } from '../../shared/reporting.js';
 import { RequestError } from '../report-routes.js';
@@ -6,7 +6,7 @@ import { getSource } from './sync.js';
 import { glowCentre,glowSource,glowTabs } from './glowbb-metrics.js';
 
 export function isGlowHubCentre(centre) {
-  return centre?.active && ['GLOW_BB','GLOW_BUKIT_BATOK'].includes(centre.code.toUpperCase());
+  return centre?.active && ['GLOWBB','GLOW_BB','GLOW_BUKIT_BATOK'].includes(centre.code.toUpperCase());
 }
 
 function reportRows(rows){
@@ -23,9 +23,9 @@ const forTab={
   hart:['hart']
 };
 
-export async function integratedReport(db,actor,{tab,periodId,centreId,approvedHart=new Set()}) {
+export async function integratedReport(db,actor,{tab,periodId,centreId,area,approvedHart=new Set()}) {
   if (!glowTabs.includes(tab)) throw new RequestError(404,'Reporting dataset not found.');
-  const [period]=await db.select().from(periods).where(and(eq(periods.orgId,actor.orgId),eq(periods.id,periodId)));
+  const [period]=await db.select().from(periods).where(and(eq(periods.orgId,actor.orgId),eq(periods.id,periodId),isNull(periods.deletedAt)));
   if (!period) throw new RequestError(404,'Reporting period not found.');
   const today=singaporeToday();
   const window={start:period.start,end:period.end>today?today:period.end};
@@ -36,7 +36,7 @@ export async function integratedReport(db,actor,{tab,periodId,centreId,approvedH
   if (!source) return unavailable('GlowBBDashboard has not been configured.');
   const [mapping]=await db.select().from(aliases).where(and(eq(aliases.orgId,actor.orgId),eq(aliases.sourceId,source.id),eq(aliases.alias,glowCentre)));
   const mapped=actor.centres.find(centre=>centre.id===mapping?.centreId&&isGlowHubCentre(centre));
-  if(!mapped || (centreId&&mapped.id!==centreId)) return unavailable('GlowBBDashboard data is available only for its mapped GLOW Bukit Batok centre.');
+  if(!mapped || (centreId&&mapped.id!==centreId) || (area&&mapped.area!==area)) return unavailable('GlowBBDashboard data is available only for its mapped GLOW Bukit Batok centre.');
   const [snapshot]=await db.select().from(integrationSnapshots).where(and(
     eq(integrationSnapshots.orgId,actor.orgId),eq(integrationSnapshots.sourceId,source.id),eq(integrationSnapshots.externalCentre,glowCentre),
     eq(integrationSnapshots.centreId,mapped.id),eq(integrationSnapshots.fromDate,window.start),eq(integrationSnapshots.toDate,window.end)

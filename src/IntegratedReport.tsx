@@ -1,6 +1,6 @@
 import {useState} from 'react';
 import {useQuery} from '@tanstack/react-query';
-import {api,dateLabel,params} from './api';
+import {api,dateLabel,monthLabel,params} from './api';
 import {useIntegrationAccess} from './integration-access';
 import type {MetricDefinition} from './IntegrationSources';
 import {Badge,Empty,Failure,Loading} from './ui';
@@ -30,16 +30,31 @@ const metricValue=(cell?:Metric)=>cell?.status==='suppressed'?'Suppressed':typeo
 const dateTime=(date:string)=>new Intl.DateTimeFormat('en-SG',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Singapore'}).format(new Date(date));
 const titleFor=(defs:MetricDefinition[],id:string)=>defs.find(item=>item.id===id)?.displayName??id;
 
-export function IntegratedReport({tab,periodId,centreId}:{tab:string;periodId:string;centreId:string}) {
+export function useIntegratedReport(tab:string,periodId:string,centreId:string,area:string) {
   const {key}=useIntegrationAccess();
-  const query=useQuery({queryKey:['integrated-report',tab,periodId,centreId],enabled:!!key&&glowReportTabs.includes(tab),
-    queryFn:()=>api<Report>('/integrations/report/'+tab+params({periodId,centreId}),'GET',undefined,key)});
-  if(!key||!glowReportTabs.includes(tab))return null;
-  if(query.isPending)return <Loading/>;
-  if(query.isError)return <Failure error={query.error}/>;
-  const data=query.data;
+  const enabled=!!key&&glowReportTabs.includes(tab);
+  const query=useQuery({...integratedQuery(tab,periodId,centreId,area,key),enabled});
+  return {data:enabled?query.data:undefined,error:enabled?query.error:null,pending:enabled&&query.isPending};
+}
+export function integratedQuery(tab:string,periodId:string,centreId:string,area:string,key:string) {
+  return {queryKey:['integrated-report',tab,periodId,centreId,area,key],
+    queryFn:()=>api<Report>('/integrations/report/'+tab+params({periodId,centreId,area}),'GET',undefined,key)};
+}
+function hasReleasedValue(value:unknown):boolean {
+  if (!value || typeof value!=='object') return false;
+  if ('status' in value && value.status==='available' && 'value' in value) {
+    return typeof value.value==='number' || (Array.isArray(value.value)&&value.value.length>0);
+  }
+  return Object.values(value).some(hasReleasedValue);
+}
+export function IntegratedReport({tab,data,pending,error,presenting}:{tab:string;data?:Report;pending:boolean;error:unknown;presenting:boolean}) {
+  if(pending)return <Loading/>;
+  if(error)return presenting?null:<Failure error={error}/>;
+  if(!data)return null;
+  const datasets=presenting?data.datasets.filter(hasReleasedValue):data.datasets;
+  if(!datasets.length)return null;
   return <>
-    {!!data.datasets.length&&<SourceCards tab={tab} report={data}/>}
+    <SourceCards tab={tab} report={data} presenting={presenting}/>
     <section className="panel report-panel">
     <div className="panel-heading"><div><h2>GlowBBDashboard reporting</h2><p>{data.centreName} · {dateLabel(data.window.start)} to {dateLabel(data.window.end)}</p></div>
       <Badge tone={data.stale?'amber':'neutral'}>{data.syncedAt?(data.stale?'Stale snapshot':'Synchronised'):'Unavailable'}</Badge></div>
@@ -49,11 +64,11 @@ export function IntegratedReport({tab,periodId,centreId}:{tab:string;periodId:st
       {data.disabled&&<p>The source is disabled. Showing the last saved snapshot.</p>}
       {tab==='health-data'&&<p>MMSE, GT and LC are unavailable from the source. SPPB and Tanita reporting totals and screening activity counts are separate measures.</p>}
     </div>
-    {!data.datasets.length?<Empty title="Source data unavailable">{data.reason}</Empty>:
-      data.datasets.map((dataset,index)=><DatasetReport key={dataset.key} dataset={dataset} open={index===0}/>)}
+    {datasets.map((dataset,index)=><DatasetReport key={dataset.key} dataset={dataset} open={index===0}/>)}
   </section></>;
 }
-function SourceCards({tab,report}:{tab:string;report:Report}){
+export const hasIntegratedData=(data?:Report)=>data?.datasets.some(hasReleasedValue)??false;
+function SourceCards({tab,report,presenting}:{tab:string;report:Report;presenting:boolean}){
   const get=(key:string)=>report.datasets.find(dataset=>dataset.key===key);
   function from(key:string,id:string){
     const dataset=get(key);
@@ -69,7 +84,8 @@ function SourceCards({tab,report}:{tab:string;report:Report}){
       {label:'Reported Tanita assessments',cell:tanita?.metrics.reportedTotal}]:
     tab==='fitness'?[from('fitness','programmes'),from('fitness','sessions'),from('fitness','unique'),{label:'Gym Tonic attendance entries',cell:gym?.meta.metrics?.attendance}]:
     [from('hart','programmes'),from('hart','sessions'),from('hart','unique'),from('hart','attendance')];
-  return <section className="indicator-grid" aria-label="GlowBBDashboard indicators">{cards.filter(card=>card.cell).map(card=>
+  const shown=cards.filter(card=>card.cell&&(!presenting||hasReleasedValue(card.cell)));
+  return shown.length>0&&<section className="indicator-grid" aria-label="GlowBBDashboard indicators">{shown.map(card=>
     <div className="indicator panel" key={card.label}><h2>{card.label}</h2><strong className="indicator-value">{metricValue(card.cell)}</strong>
       <span className="muted">{report.source} · {report.centreName}</span>
       <span className="muted">{dateLabel(report.window.start)} to {dateLabel(report.window.end)}{report.syncedAt?' · '+dateTime(report.syncedAt):''}</span>
@@ -120,7 +136,7 @@ function Distribution({cell,showShare}:{cell:Metric;showShare:boolean}){
   })}</ul>:<span>No released bands</span>;
 }
 function rowLabel(row:Row){
-  return row.name??row.period??(row.metric?row.metric+' · '+row.source:row.id);
+  return row.name??(row.period?monthLabel(row.period):undefined)??(row.metric?row.metric+' · '+row.source:row.id);
 }
 function RowsTable({rows,definitions,ranked}:{rows:Row[];definitions:MetricDefinition[];ranked:boolean}){
   const preferred=ranked?['attendance','unique','allAges','sessions']:['attendance','unique','sessions','actual','target','attainment'];
@@ -133,7 +149,7 @@ function RowsTable({rows,definitions,ranked}:{rows:Row[];definitions:MetricDefin
       {row.programme&&!ranked&&<p>Programme scope: {row.programme}</p>}
       <details><summary>Metric details{row.monthly?.length?' and trends':''}</summary><MetricTable cells={row.metrics} definitions={definitions}/>
         {row.previous&&<><p>Previous equivalent period</p><MetricTable cells={row.previous} definitions={definitions}/></>}
-        {row.monthly?.length?<ul>{row.monthly.map(month=><li key={month.month}>{month.month} · {metricValue(month.metrics?.attendance)}</li>)}</ul>:null}
+        {row.monthly?.length?<ul>{row.monthly.map(month=><li key={month.month}>{monthLabel(month.month)} · {metricValue(month.metrics?.attendance)}</li>)}</ul>:null}
       </details></td>{shown.map(id=><td key={id}>{metricValue(row.metrics[id])}</td>)}</tr>)}</tbody></table></div>;
 }
 function MetricChart({rows,definition}:{rows:Row[];definition:MetricDefinition}){
@@ -148,8 +164,8 @@ function HealthGroup({row,definitions}:{row:Row;definitions:MetricDefinition[]})
   return <section><h3>{row.id==='TANITA'?'Tanita':row.id}</h3>
     <p>Reported months: {row.reportedMonths??'Unavailable'} of {row.selectedMonths??'Unavailable'}.</p>
     <MetricTable cells={row.metrics} definitions={definitions}/>
-    {!!row.monthly?.length&&<details><summary>Reported monthly assessment totals</summary><ul>{row.monthly.map(item=><li key={item.month}>{item.month} · {metricValue(item.reportedTotal)}{item.final?' · final':''}</li>)}</ul></details>}
+    {!!row.monthly?.length&&<details><summary>Reported monthly assessment totals</summary><ul>{row.monthly.map(item=><li key={item.month}>{monthLabel(item.month)} · {metricValue(item.reportedTotal)}{item.final?' · final':''}</li>)}</ul></details>}
     {row.linked&&Object.keys(row.linked).length>0&&<details open><summary>Approved linked SPPB aggregates</summary><MetricTable cells={row.linked} definitions={definitions}/></details>}
-    {!!row.linkedMonthly?.length&&<details><summary>Approved linked SPPB trend</summary><ul>{row.linkedMonthly.map(item=><li key={item.month}>{item.month} · {item.records} records</li>)}</ul></details>}
+    {!!row.linkedMonthly?.length&&<details><summary>Approved linked SPPB trend</summary><ul>{row.linkedMonthly.map(item=><li key={item.month}>{monthLabel(item.month)} · {item.records} records</li>)}</ul></details>}
   </section>;
 }
