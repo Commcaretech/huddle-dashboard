@@ -185,6 +185,27 @@ describe('database and API',()=>{
       expect((await call(entryPath,'DELETE')).status).toBe(200);
     }
   });
+  it('seeds verified FY2026 area totals for KPI, participant and fitness cards',async()=>{
+    const {data:workspace}=await call('/workspace');
+    const fy=workspace.periods.find((period:{name:string})=>period.name==='2026 Financial Year');
+    expect(fy).toBeDefined();
+    expect(fy.start).toBe('2026-04-01');
+    expect(fy.end).toBe('2027-03-31');
+    const kpi=await call('/reports/kpi-performance?periodId='+fy.id);
+    expect(kpi.status).toBe(200);
+    expect(kpi.data.manual).toHaveLength(8);
+    const programmes=kpi.data.manual.filter((row:{title:string})=>row.title.startsWith('Programmes'));
+    expect(programmes.map((row:{details:{actual:string}})=>row.details.actual).sort()).toEqual(['1267','957']);
+    // No target was invented for any seeded KPI.
+    expect(kpi.data.manual.every((row:{details:{target?:string}})=>row.details.target===undefined)).toBe(true);
+    const participants=await call('/reports/participant-profiles?periodId='+fy.id);
+    expect(participants.data.manual).toHaveLength(2);
+    expect(participants.data.manual.map((row:{details:{unique:string}})=>row.details.unique).sort()).toEqual(['1983','2696']);
+    const fitness=await call('/reports/fitness?periodId='+fy.id);
+    expect(fitness.data.manual).toHaveLength(4);
+    expect(fitness.data.manual.map((row:{details:{actual:string}})=>row.details.actual).sort())
+      .toEqual(['1983','2696','65238','76069']);
+  });
   it('updates a linked action and retains it after deleting its conclusion, and manages direct actions',async()=>{
     const {data:workspace}=await call('/workspace');
     const input={centreId:workspace.centres[0].id,periodId:workspace.periods[0].id,tab:'manpower',

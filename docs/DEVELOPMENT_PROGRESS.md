@@ -4,6 +4,7 @@
 - [x] Establish 13 reporting routes, centre and period selection, and shared reporting layouts.
 - [x] Build initial Drizzle schema, demo database and shared workspace configuration.
 - [x] Add manual reporting, conclusions, action tracking and a shared developments model.
+- [x] Phase 3 (part): CSV upload for staff-entered figures with template, sample, preview and duplicate/update review, plus figures-at-a-glance cards and a Bukit Batok vs Nanyang split. Analytical calculations beyond target attainment remain open.
 - [ ] Phase 3 analytical calculations and redesigned Excel/CSV import.
 - [ ] Phase 4 GlowBBDashboard adapter, mapping and manual sync (local verification); hosted connection and other adapters pending.
 - [ ] Phase 5 approval, immutable snapshots and export.

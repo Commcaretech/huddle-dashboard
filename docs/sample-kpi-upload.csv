@@ -1,0 +1,9 @@
+centre_code,category,title,actual,target,unit
+GLOW_BB,KPI,Programmes (Bukit Batok area total),1267,,programmes
+GLOW_BB,KPI,Attendance entries (Bukit Batok area total),65238,,entries
+GLOW_BB,KPI,Unique people (Bukit Batok area total),2696,,people
+GLOW_BB,KPI,Volunteer hours (Bukit Batok area total),13584.9,,hours
+GLOW_NY,KPI,Programmes (Nanyang area total),957,,programmes
+GLOW_NY,KPI,Attendance entries (Nanyang area total),76069,,entries
+GLOW_NY,KPI,Unique people (Nanyang area total),1983,,people
+GLOW_NY,KPI,Volunteer hours (Nanyang area total),12981,,hours

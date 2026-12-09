@@ -190,3 +190,17 @@ test('operator unlock enables source controls and shows attributed imported figu
   await page.getByRole('button',{name:'Show table'}).click();
   await expect(page.getByRole('cell',{name:'21 entries',exact:true})).toBeVisible();
 });
+
+test('staff can upload KPI figures by CSV and see them as number cards',async({page})=>{
+  await page.goto('/kpi-performance');
+  await page.getByLabel('Reporting period',{exact:true}).selectOption({label:'2026 Financial Year · 1 Apr 2026 – 31 Mar 2027'});
+  await expect(page.getByRole('heading',{name:'Upload figures (CSV)'})).toBeVisible();
+  await expect(page.getByText('1,267 programmes',{exact:true})).toBeVisible();
+  await expect(page.getByText('957 programmes',{exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'Load verified sample figures'}).click();
+  await expect(page.getByRole('button',{name:'Save 8 figures'})).toBeVisible();
+  await expect(page.getByText('Update',{exact:true}).first()).toBeVisible();
+  await page.getByRole('button',{name:'Save 8 figures'}).click();
+  await expect(page.getByText('Saved 0 new and 8 updated figures.')).toBeVisible();
+  await expect(page.getByRole('button',{name:'Download template'})).toBeVisible();
+});

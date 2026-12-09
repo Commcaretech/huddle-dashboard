@@ -24,6 +24,34 @@ export async function seedDemo(db) {
       {orgId:demoId,name:'Current fortnight',kind:'Fortnightly',...dates},
       {orgId:demoId,name:'Previous fortnight',kind:'Fortnightly',start:addDays(dates.start,-14),end:addDays(dates.start,-1)}
     ]).returning();
+    // Verified ESGHub figures, FY2026 to 7 Dec 2026, people counted once for
+    // the year. They are area totals, not single-centre figures, so they are
+    // filed under one centre per area and labelled as area totals in the
+    // title. No KPI targets exist in any source, so target is left blank.
+    const [fyPeriod] = await tx.insert(periods).values([
+      {orgId:demoId,name:'2026 Financial Year',kind:'Financial year',start:'2026-04-01',end:'2027-03-31'}
+    ]).returning();
+    const fy = {orgId:demoId,periodId:fyPeriod.id,archived:false,kind:'manual',date:'2026-12-07',dueDate:null};
+    // Nanyang rows are filed under GLOW Nanyang, the same centre the sample
+    // CSV uses, so loading the sample over the seeded figures updates them
+    // instead of duplicating them.
+    const glowNy = (await tx.select().from(centres).where(eq(centres.orgId, demoId))).find(centre => centre.code === 'GLOW_NY');
+    await tx.insert(entries).values([
+      {...fy,centreId:bukitBatok.id,status:'kpi-performance',category:'KPI',title:'Programmes (Bukit Batok area total)',details:{actual:'1267',unit:'programmes'}},
+      {...fy,centreId:bukitBatok.id,status:'kpi-performance',category:'KPI',title:'Attendance entries (Bukit Batok area total)',details:{actual:'65238',unit:'entries'}},
+      {...fy,centreId:bukitBatok.id,status:'kpi-performance',category:'KPI',title:'Unique people (Bukit Batok area total)',details:{actual:'2696',unit:'people'}},
+      {...fy,centreId:bukitBatok.id,status:'kpi-performance',category:'KPI',title:'Volunteer hours (Bukit Batok area total)',details:{actual:'13584.9',unit:'hours'}},
+      {...fy,centreId:glowNy.id,status:'kpi-performance',category:'KPI',title:'Programmes (Nanyang area total)',details:{actual:'957',unit:'programmes'}},
+      {...fy,centreId:glowNy.id,status:'kpi-performance',category:'KPI',title:'Attendance entries (Nanyang area total)',details:{actual:'76069',unit:'entries'}},
+      {...fy,centreId:glowNy.id,status:'kpi-performance',category:'KPI',title:'Unique people (Nanyang area total)',details:{actual:'1983',unit:'people'}},
+      {...fy,centreId:glowNy.id,status:'kpi-performance',category:'KPI',title:'Volunteer hours (Nanyang area total)',details:{actual:'12981',unit:'hours'}},
+      {...fy,centreId:bukitBatok.id,status:'participant-profiles',category:'Centre totals',title:'Centre totals (Bukit Batok area total)',details:{unique:'2696',attendance:'65238'}},
+      {...fy,centreId:glowNy.id,status:'participant-profiles',category:'Centre totals',title:'Centre totals (Nanyang area total)',details:{unique:'1983',attendance:'76069'}},
+      {...fy,centreId:bukitBatok.id,status:'fitness',category:'Fitness',title:'Attendance entries (Bukit Batok area total)',details:{actual:'65238',unit:'entries'}},
+      {...fy,centreId:bukitBatok.id,status:'fitness',category:'Fitness',title:'Unique participants (Bukit Batok area total)',details:{actual:'2696',unit:'people'}},
+      {...fy,centreId:glowNy.id,status:'fitness',category:'Fitness',title:'Attendance entries (Nanyang area total)',details:{actual:'76069',unit:'entries'}},
+      {...fy,centreId:glowNy.id,status:'fitness',category:'Fitness',title:'Unique participants (Nanyang area total)',details:{actual:'1983',unit:'people'}}
+    ]);
     const common = {orgId:demoId,periodId:period.id,archived:false};
     await tx.insert(entries).values([
       {...common,centreId:nanyang.id,kind:'practice',title:'Welcome calls for first-time participants',category:'Outreach',status:'Good practice',date:dates.start,details:{description:'Test a short welcome call before a first visit.',outcome:'The team captured common questions to include in the welcome script.'}},
