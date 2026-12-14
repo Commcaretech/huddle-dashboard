@@ -82,7 +82,7 @@ function KpiTrend({row,report}:{row:Entry;report:Report}) {
 function ManualForm({tab,category,row,period,centres,done}:{tab:string;category:string;row?:Entry;period:Period;centres:Centre[];done:()=>void}) {
   const group=manualReports[tab].find(item=>item.category===category)!;
   const fixedTitle=assessmentNames[category as keyof typeof assessmentNames]??(['Centre totals','H.ART','Training coverage'].includes(category)?category:undefined);
-  const titleLabel=category==='Leave'?'Leave type or reference':category==='Staffing'?'Staff role':category==='Platform'?'Platform':category==='GT'||category==='LC'?'Full assessment name':category==='KPI'?'KPI name':category==='Age group'?'Age band':category==='Gender'?'Gender category':category==='Ethnicity'?'Ethnicity group':category==='Language'?'Language group':'Measure name';
+  const titleLabel=category==='Leave'?'Leave type or reference':category==='Staffing'?'Staff role':category==='Platform'?'Platform':category==='GT'||category==='LC'?'Full assessment name':category==='KPI'?'KPI name':category==='Age group'?'Age band':category==='Gender'?'Gender category':category==='Ethnicity'?'Ethnicity group':category==='Language'?'Language group':category==='CFS'?'CFS band':category==='Marital status'?'Marital status group':'Measure name';
   return <SaveForm onDone={done} onSave={data=>api(row?'/entries/'+row.id:'/entries',row?'PATCH':'POST',{
     kind:'manual',tab,category,centreId:value(data,'centreId'),periodId:row?.periodId??period.id,title:fixedTitle??value(data,'title'),
     date:value(data,'date'),dueDate:value(data,'dueDate')||null,details:Object.fromEntries(group.fields.map(field=>[field.key,value(data,field.key)]))

@@ -86,7 +86,7 @@ describe('Participant Profiles units', () => {
     expect(byLabel['Attendance entries']).toMatchObject({ total: 141307, unit: 'entries', bb: 65238, ny: 76069 });
     expect(byLabel['Unique active participants']).toMatchObject({ total: 4679, unit: 'people', bb: 2696, ny: 1983 });
   });
-  it('groups age, gender, ethnicity and language into bar breakdowns, not cards', () => {
+  it('groups age, gender, ethnicity, language, CFS and marital status into bar breakdowns, not cards', () => {
     const rows = sampleEntries('participant-profiles');
     const add = (id: string, centreId: string, category: string, title: string, count: string) => rows.push({
       id, centreId, periodId: 'fy-2026', kind: 'manual', title, category,
@@ -99,23 +99,36 @@ describe('Participant Profiles units', () => {
     add('row-eth-2', 'ny-glow', 'Ethnicity', 'Malay', '300');
     add('row-lang', 'bb-glow', 'Language', 'Mandarin', '600');
     add('row-gender', 'bb-glow', 'Gender', 'Female', '800');
+    add('row-cfs-5', 'bb-glow', 'CFS', '5', '900');
+    add('row-cfs-13', 'bb-glow', 'CFS', '1-3', '100');
+    add('row-cfs-nr', 'ny-glow', 'CFS', 'Not recorded', '50');
+    add('row-marital-widowed', 'bb-glow', 'Marital status', 'Widowed', '900');
+    add('row-marital-married', 'ny-glow', 'Marital status', 'Married', '100');
+    add('row-marital-nr', 'bb-glow', 'Marital status', 'Not recorded', '50');
     const cards = buildManualCards('participant-profiles', rows, centres);
     expect(cards.some(card => card.label.includes('65+'))).toBe(false);
     const breakdowns = buildDemographicBreakdowns(rows, centres);
-    expect(breakdowns.map(item => item.title)).toEqual(['Age', 'Gender', 'Ethnicity', 'Language']);
+    expect(breakdowns.map(item => item.title)).toEqual(['Age', 'Gender', 'Ethnicity', 'Language', 'CFS frailty', 'Marital status']);
     const age = breakdowns.find(item => item.title === 'Age')!;
     expect(age.total).toBe(1000);
     expect(age.bands[0]).toMatchObject({ label: '65+', total: 500, bb: 400, ny: 100, share: 50 });
     const ethnicity = breakdowns.find(item => item.title === 'Ethnicity')!;
     expect(ethnicity.bands[0]).toMatchObject({ label: 'Chinese', total: 700, share: 70 });
+    // CFS and marital bands keep their meaningful order, not count order; Not recorded last.
+    const cfs = breakdowns.find(item => item.title === 'CFS frailty')!;
+    expect(cfs.bands.map(band => band.label)).toEqual(['1-3', '5', 'Not recorded']);
+    const marital = breakdowns.find(item => item.title === 'Marital status')!;
+    expect(marital.bands.map(band => band.label)).toEqual(['Married', 'Widowed', 'Not recorded']);
   });
-  it('imports ethnicity and language rows by CSV', () => {
+  it('imports ethnicity, language, CFS and marital status rows by CSV', () => {
     const csv = ['centre_code,category,title,registered,unique,attendance,repeat,new,returning,count',
       'GLOW_BB,Ethnicity,Chinese,,,,,,,700',
-      'GLOW_NY,Language,Malay,,,,,,,300'].join('\n');
+      'GLOW_NY,Language,Malay,,,,,,,300',
+      'GLOW_BB,CFS,1-3,,,,,,,2270',
+      'GLOW_NY,Marital status,Married,,,,,,,1372'].join('\n');
     const { rows, errors } = validateUpload('participant-profiles', parseCsv(csv), centres);
     expect(errors).toEqual([]);
-    expect(rows.map(row => (row as { category: string }).category)).toEqual(['Ethnicity', 'Language']);
+    expect(rows.map(row => (row as { category: string }).category)).toEqual(['Ethnicity', 'Language', 'CFS', 'Marital status']);
   });
 });
 
