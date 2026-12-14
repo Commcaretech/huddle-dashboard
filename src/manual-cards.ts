@@ -80,10 +80,17 @@ export type DemographicBand = { label: string; total: number; bb: number; ny: nu
 export type DemographicBreakdown = { category: string; title: string; total: number; bands: DemographicBand[] };
 
 const demographicCategories: Record<string, string> = {
-  'Age group': 'Age', Gender: 'Gender', Ethnicity: 'Ethnicity', Language: 'Language'
+  'Age group': 'Age', Gender: 'Gender', Ethnicity: 'Ethnicity', Language: 'Language',
+  CFS: 'CFS frailty', 'Marital status': 'Marital status'
 };
 
-/** Grouped age/gender/ethnicity/language breakdowns: one bar set per category, counts summed across centres. */
+/** Fixed band order where count order would scramble meaning (frailty scale, marital status). */
+const demographicBandOrder: Record<string, string[]> = {
+  CFS: ['1-3', '4', '5', '6', '7-8', 'Not recorded'],
+  'Marital status': ['Married', 'Widowed', 'Single', 'Divorced', 'Partner/significant other', 'Separated', 'Not recorded']
+};
+
+/** Grouped demographic breakdowns: one bar set per category, counts summed across centres. */
 export function buildDemographicBreakdowns(rows: Entry[], centres: Centre[]): DemographicBreakdown[] {
   const breakdowns: DemographicBreakdown[] = [];
   for (const [category, title] of Object.entries(demographicCategories)) {
@@ -99,7 +106,17 @@ export function buildDemographicBreakdowns(rows: Entry[], centres: Centre[]): De
       if (area === 'Nanyang') band.ny += value;
       byLabel.set(label.toLowerCase(), band);
     }
-    const bands = [...byLabel.values()].sort((a, b) => b.total - a.total);
+    const order = demographicBandOrder[category];
+    const bands = [...byLabel.values()].sort((a, b) => {
+      if (order) {
+        const rank = (label: string) => {
+          const index = order.findIndex(item => item.toLowerCase() === label.toLowerCase());
+          return index === -1 ? order.length : index;
+        };
+        return rank(a.label) - rank(b.label) || b.total - a.total;
+      }
+      return b.total - a.total;
+    });
     const total = bands.reduce((sum, band) => sum + band.total, 0);
     if (!bands.length || total <= 0) continue;
     breakdowns.push({

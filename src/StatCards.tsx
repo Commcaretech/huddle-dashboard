@@ -72,7 +72,7 @@ export function DerivedInsights({ tab, rows, centres }: { tab: string; rows: Ent
   );
 }
 
-/** Age / gender / ethnicity / language as grouped bars with count and share. */
+/** Age / gender / ethnicity / language / CFS frailty / marital status as grouped bars with count and share. */
 export function DemographicBreakdowns({ rows, centres }: { rows: Entry[]; centres: Centre[] }) {
   const breakdowns = buildDemographicBreakdowns(rows, centres);
   if (!breakdowns.length) return null;
