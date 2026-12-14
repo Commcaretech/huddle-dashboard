@@ -53,19 +53,145 @@ export function IntegratedReport({tab,data,pending,error,presenting}:{tab:string
   if(!data)return null;
   const datasets=presenting?data.datasets.filter(hasReleasedValue):data.datasets;
   if(!datasets.length)return null;
+  const get=(key:string)=>datasets.find(dataset=>dataset.key===key);
   return <>
     <SourceCards tab={tab} report={data} presenting={presenting}/>
     <section className="panel report-panel">
-    <div className="panel-heading"><div><h2>GlowBBDashboard reporting</h2><p>{data.centreName} · {dateLabel(data.window.start)} to {dateLabel(data.window.end)}</p></div>
-      <Badge tone={data.stale?'amber':'neutral'}>{data.syncedAt?(data.stale?'Stale snapshot':'Synchronised'):'Unavailable'}</Badge></div>
-    <div className="settings-form">
-      {data.partial&&<p>HQ coverage: GLOW Bukit Batok only.</p>}
-      {data.syncedAt&&<p>Source: {data.source} · last synchronised {dateTime(data.syncedAt)}.</p>}
-      {data.disabled&&<p>The source is disabled. Showing the last saved snapshot.</p>}
-      {tab==='health-data'&&<p>MMSE, GT and LC are unavailable from the source. SPPB and Tanita reporting totals and screening activity counts are separate measures.</p>}
-    </div>
-    {datasets.map((dataset,index)=><DatasetReport key={dataset.key} dataset={dataset} open={index===0}/>)}
+    <div className="panel-heading"><div><h2>{data.centreName}</h2><p>{dateLabel(data.window.start)} – {dateLabel(data.window.end)}{data.partial?' · GLOW Bukit Batok only':''}</p></div>
+      <Badge tone={data.stale?'amber':'neutral'}>{data.syncedAt?(data.stale?'Stale':'Synchronised'):'Unavailable'}</Badge></div>
+    {(data.disabled||tab==='health-data')&&<div className="section-note muted">
+      {data.disabled&&<p>Source disabled — showing the last snapshot.</p>}
+      {tab==='health-data'&&<p>MMSE, GT and LC are unavailable from the source.</p>}
+    </div>}
+    <WhoWeReached dataset={get('demographics')}/>
+    <ProgrammeOutcome datasets={datasets}/>
+    <HealthOutcome dataset={get('health-assessments')}/>
+    <MonthlyTrend dataset={get('trends:month')}/>
+    {!presenting&&<details className="manage-figures detail-tables">
+      <summary>Detail tables</summary>
+      {data.syncedAt&&<p className="muted section-note">Source: {data.source} · synchronised {dateTime(data.syncedAt)}.</p>}
+      {datasets.map(dataset=><DatasetReport key={dataset.key} dataset={dataset} open={false}/>)}
+    </details>}
   </section></>;
+}
+const numeric=(cell?:Metric)=>cell?.status==='available'&&typeof cell.value==='number'?cell.value:null;
+const demographicLabels:Record<string,string>={gender:'Gender',race:'Ethnicity',ages:'Age',language:'Language',clients:'Client status',boundary:'Catchment'};
+function WhoWeReached({dataset}:{dataset?:Dataset}){
+  const groups=Object.entries(demographicLabels).flatMap(([id,title])=>{
+    const cell=dataset?.meta.metrics?.[id];
+    if(!cell||cell.status!=='available'||!Array.isArray(cell.value)||!cell.value.length)return [];
+    const bands=cell.value.map(band=>({label:band.label??String(band.score??''),count:band.value??band.people??0}))
+      .filter(band=>band.label&&band.count>=0).sort((a,b)=>b.count-a.count);
+    const total=bands.reduce((sum,band)=>sum+band.count,0);
+    return bands.length&&total>0?[{id,title,total,bands}]:[];
+  });
+  if(!groups.length)return null;
+  return <section className="insight-section" aria-label="Who we reached"><h3>Who we reached</h3>
+    <div className="breakdown-grid">{groups.map(group=>{
+      const max=Math.max(...group.bands.map(band=>band.count),1);
+      return <article className="breakdown-card" key={group.id}>
+        <h4>{group.title} <span className="muted">· {fmt.format(group.total)} people</span></h4>
+        {group.bands.map(band=><div className="breakdown-row" key={band.label}>
+          <span>{band.label}</span>
+          <span className="stat-bar"><span style={{width:(band.count/max*100)+'%'}}/></span>
+          <strong>{fmt.format(band.count)} · {fmt.format(band.count/group.total*100)}%</strong>
+        </div>)}
+      </article>;
+    })}</div></section>;
+}
+function ProgrammeOutcome({datasets}:{datasets:Dataset[]}){
+  const get=(key:string)=>datasets.find(dataset=>dataset.key===key);
+  const attendance=get('attendance')?.meta.metrics;
+  const summary=get('summary')?.meta.metrics;
+  const yearAgo=get('summary:year-ago')?.meta.metrics;
+  const outcomeMetrics:[string,string,Metric|undefined][]=[
+    ['repeatRate','Repeat participation rate',attendance?.repeatRate??summary?.repeatRate],
+    ['retentionRate','Retention rate',attendance?.retentionRate],
+    ['frequency','Visits per participant',attendance?.frequency??summary?.frequency],
+    ['multiProgramme','In more than one programme',attendance?.multiProgramme??summary?.multiProgramme],
+    ['multiDomain','In more than one domain',attendance?.multiDomain??summary?.multiDomain],
+    ['returning','Returning participants',attendance?.returning??summary?.returning],
+    ['firstObserved','First observed participants',attendance?.firstObserved??summary?.firstObserved],
+    ['minorityPct','Minority share',summary?.minorityPct],
+    ['malePct','Male share',summary?.malePct]
+  ];
+  const cards=outcomeMetrics.flatMap(([key,label,cell])=>{
+    const value=numeric(cell);
+    return value===null||!cell?[]:[{key,label,value,unit:cell.unit}];
+  });
+  const yoy=['programmes','sessions','unique','attendance'].flatMap(id=>{
+    const now=numeric(summary?.[id]);const before=numeric(yearAgo?.[id]);
+    if(now===null||before===null||before===0)return [];
+    const defs=get('summary')?.definitions??[];
+    return [{id,label:titleFor(defs,id),change:(now-before)/before*100}];
+  });
+  const kpiRows=(get('kpis')?.rows??[]).filter(row=>numeric(row.metrics.attainment)!==null||numeric(row.metrics.actual)!==null);
+  const programmes=[...(get('programmes')?.rows??[])]
+    .filter(row=>numeric(row.metrics.attendance)!==null)
+    .sort((a,b)=>(numeric(b.metrics.attendance)??0)-(numeric(a.metrics.attendance)??0)).slice(0,5);
+  if(!cards.length&&!yoy.length&&!kpiRows.length&&!programmes.length)return null;
+  const maxProgramme=Math.max(...programmes.map(row=>numeric(row.metrics.attendance)??0),1);
+  return <section className="insight-section" aria-label="Programme outcome"><h3>Programme outcome</h3>
+    {!!cards.length&&<div className="insight-grid">{cards.map(card=>
+      <article className="insight-card" key={card.key}><h4>{card.label}</h4>
+        <p className="insight-value">{fmt.format(card.value)} <span className="stat-unit">{card.unit==='percent'?'%':card.unit}</span></p>
+      </article>)}</div>}
+    {!!yoy.length&&<p className="insight-areas yoy-line">Year on year: {yoy.map(item=>
+      <span key={item.id}>{item.label} <strong>{item.change>=0?'+':''}{fmt.format(item.change)}%</strong></span>)}</p>}
+    {!!kpiRows.length&&<div className="breakdown-grid">{kpiRows.map(row=>{
+      const attainment=numeric(row.metrics.attainment);
+      return <article className="breakdown-card" key={row.id}><h4>{rowLabel(row)}</h4>
+        <p className="insight-value">{metricValue(row.metrics.actual)}{numeric(row.metrics.target)!==null&&<span className="stat-unit"> of {metricValue(row.metrics.target)}</span>}</p>
+        {attainment!==null&&<><span className="stat-bar"><span style={{width:Math.min(100,attainment)+'%'}}/></span>
+        <p className="insight-note">{fmt.format(attainment)}% of target</p></>}
+      </article>;
+    })}</div>}
+    {!!programmes.length&&<article className="breakdown-card top-programmes"><h4>Top programmes by attendance</h4>
+      {programmes.map(row=><div className="breakdown-row" key={row.id}>
+        <span>{rowLabel(row)}</span>
+        <span className="stat-bar"><span style={{width:((numeric(row.metrics.attendance)??0)/maxProgramme*100)+'%'}}/></span>
+        <strong>{fmt.format(numeric(row.metrics.attendance)??0)} entries{numeric(row.metrics.unique)!==null?' · '+fmt.format(numeric(row.metrics.unique)??0)+' people':''}</strong>
+      </div>)}
+    </article>}
+  </section>;
+}
+function HealthOutcome({dataset}:{dataset?:Dataset}){
+  const sppb=dataset?.rows.find(row=>row.id==='SPPB');
+  if(!sppb)return null;
+  const cells={...sppb.metrics,...sppb.linked};
+  const parts:[string,string][]=[['increased','Improved'],['unchanged','Maintained'],['decreased','Declined']];
+  const values=parts.flatMap(([id,label])=>{
+    const value=numeric(cells[id]);
+    return value===null?[]:[{id,label,value}];
+  });
+  const comparable=numeric(cells.comparable);
+  const coverage=cells.coverage;
+  if(!values.length&&numeric(coverage)===null)return null;
+  const total=values.reduce((sum,item)=>sum+item.value,0);
+  const max=Math.max(...values.map(item=>item.value),1);
+  return <section className="insight-section" aria-label="Health outcome"><h3>Health outcome — SPPB</h3>
+    <article className="breakdown-card">
+      {values.map(item=><div className="breakdown-row" key={item.id}>
+        <span>{item.label}</span>
+        <span className="stat-bar"><span style={{width:(item.value/max*100)+'%'}}/></span>
+        <strong>{fmt.format(item.value)}{total>0?' · '+fmt.format(item.value/total*100)+'%':''}</strong>
+      </div>)}
+      <p className="insight-note">{comparable!==null?fmt.format(comparable)+' comparable seniors. ':''}
+        {numeric(coverage)!==null?'Assessment coverage '+metricValue(coverage)+(coverage?.numerator!=null&&coverage?.denominator!=null?' ('+fmt.format(coverage.numerator)+' / '+fmt.format(coverage.denominator)+')':'')+'.':''}</p>
+    </article></section>;
+}
+function MonthlyTrend({dataset}:{dataset?:Dataset}){
+  const rows=(dataset?.rows??[]).filter(row=>row.period&&numeric(row.metrics.attendance)!==null);
+  if(rows.length<2)return null;
+  const max=Math.max(...rows.map(row=>numeric(row.metrics.attendance)??0),1);
+  return <section className="insight-section" aria-label="Monthly attendance"><h3>Monthly attendance</h3>
+    <article className="breakdown-card trend-card">
+      {rows.map(row=><div className="breakdown-row" key={row.id}>
+        <span>{monthLabel(row.period!)}</span>
+        <span className="stat-bar"><span style={{width:((numeric(row.metrics.attendance)??0)/max*100)+'%'}}/></span>
+        <strong>{fmt.format(numeric(row.metrics.attendance)??0)} entries{numeric(row.metrics.unique)!==null?' · '+fmt.format(numeric(row.metrics.unique)??0)+' people':''}</strong>
+      </div>)}
+    </article></section>;
 }
 export const hasIntegratedData=(data?:Report)=>data?.datasets.some(hasReleasedValue)??false;
 function SourceCards({tab,report,presenting}:{tab:string;report:Report;presenting:boolean}){
@@ -85,10 +211,8 @@ function SourceCards({tab,report,presenting}:{tab:string;report:Report;presentin
     tab==='fitness'?[from('fitness','programmes'),from('fitness','sessions'),from('fitness','unique'),{label:'Gym Tonic attendance entries',cell:gym?.meta.metrics?.attendance}]:
     [from('hart','programmes'),from('hart','sessions'),from('hart','unique'),from('hart','attendance')];
   const shown=cards.filter(card=>card.cell&&(!presenting||hasReleasedValue(card.cell)));
-  return shown.length>0&&<section className="indicator-grid" aria-label="GlowBBDashboard indicators">{shown.map(card=>
+  return shown.length>0&&<section className="indicator-grid" aria-label="Headline figures">{shown.map(card=>
     <div className="indicator panel" key={card.label}><h2>{card.label}</h2><strong className="indicator-value">{metricValue(card.cell)}</strong>
-      <span className="muted">{report.source} · {report.centreName}</span>
-      <span className="muted">{dateLabel(report.window.start)} to {dateLabel(report.window.end)}{report.syncedAt?' · '+dateTime(report.syncedAt):''}</span>
     </div>)}</section>;
 }
 function DatasetReport({dataset,open}:{dataset:Dataset;open:boolean}){

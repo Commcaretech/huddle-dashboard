@@ -44,7 +44,7 @@ export function Reporting({tab,workspace,centreId,area,period,presenting,refresh
   const showEmpty=presenting&&!hasContent&&!integration.pending&&!integration.error&&report.isSuccess;
   const card=(row:Entry)=><EntryCard key={row.id} row={row} centres={workspace.centres} editable={editable} edit={row.kind==='conclusion'?setConclusion:setEdit} archive={row.kind==='conclusion'?undefined:setArchive} remove={setRemove}/>;
   return <>
-    <div className="page-title"><div><div className="eyebrow">{tab.group}</div><h1>{tab.name}</h1><p>{tab.description}</p></div>
+    <div className="page-title"><div><h1>{tab.name}</h1></div>
       <div className="date-tile"><CalendarDays size={20}/><div><span>{tab.id.startsWith('next-')?'Planning window':'Reporting window'}</span><strong>{dateLabel(window.start)} – {dateLabel(window.end)}</strong></div></div>
     </div>
     <IntegratedReport tab={tab.id} {...integration} presenting={presenting}/>
@@ -52,7 +52,7 @@ export function Reporting({tab,workspace,centreId,area,period,presenting,refresh
     {report.isPending ? <Loading/> : report.isError ? <Failure error={report.error}/> : <>
       {!archived&&<ManualReport tab={tab.id} report={report.data} centres={scopedCentres} period={period} presenting={presenting} compare={!centreId&&!area} editable={editable} remove={setRemove} refresh={refresh}/>}
       {kind && (!presenting||visible.length>0) && <section className="panel report-panel">
-        <div className="panel-heading"><div><h2>{kind==='development' ? 'Developments' : kind==='logistics' ? 'Procurement requests' : kind==='training' ? 'Training records' : 'Practices and challenges'}</h2><p>{presenting?'':tab.id==='next-two-weeks'?'Routine programme sessions appear when flagged as management highlights.':'Browse records for the selected centres and dates.'}</p></div>
+        <div className="panel-heading"><div><h2>{kind==='development' ? 'Developments' : kind==='logistics' ? 'Procurement requests' : kind==='training' ? 'Training records' : 'Practices and challenges'}</h2></div>
           {editable && !archived && <button className="primary" onClick={()=>setEdit(null)}><Plus size={17}/> Add {definition.item}</button>}
         </div>
         {!presenting && <div className="toolbar"><label className="search"><Search size={17}/><input aria-label="Search reporting records" placeholder="Search records" maxLength={160} value={search} onChange={event=>{setSearch(event.target.value);setPage(1);}}/></label>
@@ -68,13 +68,13 @@ export function Reporting({tab,workspace,centreId,area,period,presenting,refresh
           : <div className="entry-list">{visible.map(card)}</div>}
       </section>}
       {report.data.expiries.length>0&&<section className="panel report-panel">
-        <div className="panel-heading"><div><h2>Certificates expiring in the next 30 days</h2><p>Includes certificates from earlier reporting periods.</p></div></div>
+        <div className="panel-heading"><div><h2>Certificates expiring soon</h2></div></div>
         <ul>{report.data.expiries.map(row=><li key={row.id}><strong>{row.title}</strong> · {workspace.centres.find(item=>item.id===row.centreId)?.name} · {dateLabel(row.dueDate!)} {editable&&workspace.centres.some(item=>item.id===row.centreId&&item.active)&&<><button onClick={()=>setEdit(row)}>Edit</button> <button onClick={()=>setRemove(row)}>Delete</button></>}</li>)}</ul>
       </section>}
       {(!presenting||report.data.conclusions.length>0)&&<section className="panel report-panel">
-        <div className="panel-heading"><div><h2>Reporting conclusion</h2><p>Record an update for information or raise an observation for discussion and action.</p></div>
+        <div className="panel-heading"><div><h2>Conclusion</h2></div>
         {editable && <button onClick={()=>setConclusion(null)}><Plus size={17}/> Add conclusion</button>}</div>
-        {report.data.conclusions.length ? <div className="entry-list">{report.data.conclusions.map(card)}</div> : <Empty title="No conclusions for this selection"/>}
+        {report.data.conclusions.length ? <div className="entry-list">{report.data.conclusions.map(card)}</div> : <Empty title="No conclusion yet"/>}
       </section>}
       <PageControls page={page} more={report.data.hasMore} onChange={setPage}/>
     </>}

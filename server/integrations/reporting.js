@@ -16,7 +16,7 @@ function reportRows(rows){
 }
 
 const forTab={
-  'kpi-performance':['summary','summary:year-ago','summary:ytd','summary:ytd-ago','kpis','trends:month','trends:quarter','trends:year','health-assessments'],
+  'kpi-performance':['summary','summary:year-ago','summary:ytd','summary:ytd-ago','kpis','attendance','demographics','programmes','trends:month','trends:quarter','trends:year','health-assessments'],
   'participant-profiles':['membership','attendance','demographics','programmes','trends:month','trends:quarter','trends:year'],
   'health-data':['health-assessments'],
   fitness:['fitness','fitness:gym-tonic'],
