@@ -150,7 +150,7 @@ function WorkspaceShell({workspace,loadingWorkspace,workspaceError,retryWorkspac
       <button aria-label="Next reporting tab" disabled={buildingSlides||!slides[slideIndex+1]} onClick={()=>go(slides[slideIndex+1].id)}><ArrowRight size={20}/></button>
       {themeButton}<button aria-label="Exit presentation" onClick={presentation}><X size={20}/></button></div></header>}
     <main id="main-content">
-      {workspace&&period&&(presenting||(!isActions&&!isSettings))&&<div className="coverage-banner" role="note">{incompletePresentation?'Some reports could not be loaded. The presentation includes the available reports.':'Reporting coverage varies by centre and period. Staff can enter figures while sources are pending.'}</div>}
+      {incompletePresentation&&<div className="coverage-banner" role="note">Some reports could not be loaded.</div>}
       {!workspace?<><div className="page-title"><div><div className="eyebrow">{isActions?'Meeting workspace':tab.group}</div><h1>{isActions?'Action tracker':tab.name}</h1></div></div>
         <section className="panel report-panel">
           {loadingWorkspace?<Loading/>:<><Failure error={workspaceError}/><button className="empty-button" onClick={retryWorkspace}>Retry</button></>}

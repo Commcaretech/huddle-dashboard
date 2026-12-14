@@ -72,16 +72,80 @@ export function buildManualCards(tab: string, rows: Entry[], centres: Centre[]):
       if (!sums) continue;
       cards.push({ key, label, unit: participantUnits[key] ?? 'people', total: sums.all, bb: sums['Bukit Batok'], ny: sums.Nanyang });
     }
-    // Age and gender breakdowns are shown as their own cards below the totals.
-    for (const row of rows.filter(row => row.category === 'Age group' || row.category === 'Gender')) {
-      const value = Number(row.details.count);
-      if (!Number.isFinite(value)) continue;
-      const area = centres.find(centre => centre.id === row.centreId)?.area;
-      cards.push({
-        key: row.id, label: `${row.category}: ${row.title}`, unit: 'people', total: value,
-        bb: area === 'Bukit Batok' ? value : 0, ny: area === 'Nanyang' ? value : 0
-      });
-    }
   }
   return cards;
+}
+
+export type DemographicBand = { label: string; total: number; bb: number; ny: number; share: number };
+export type DemographicBreakdown = { category: string; title: string; total: number; bands: DemographicBand[] };
+
+const demographicCategories: Record<string, string> = {
+  'Age group': 'Age', Gender: 'Gender', Ethnicity: 'Ethnicity', Language: 'Language'
+};
+
+/** Grouped age/gender/ethnicity/language breakdowns: one bar set per category, counts summed across centres. */
+export function buildDemographicBreakdowns(rows: Entry[], centres: Centre[]): DemographicBreakdown[] {
+  const breakdowns: DemographicBreakdown[] = [];
+  for (const [category, title] of Object.entries(demographicCategories)) {
+    const byLabel = new Map<string, { label: string; total: number; bb: number; ny: number }>();
+    for (const row of rows.filter(item => item.category === category)) {
+      const value = Number(row.details.count);
+      if (!Number.isFinite(value) || value < 0) continue;
+      const label = normalizeMeasureTitle(row.title);
+      const band = byLabel.get(label.toLowerCase()) ?? { label, total: 0, bb: 0, ny: 0 };
+      const area = centres.find(centre => centre.id === row.centreId)?.area;
+      band.total += value;
+      if (area === 'Bukit Batok') band.bb += value;
+      if (area === 'Nanyang') band.ny += value;
+      byLabel.set(label.toLowerCase(), band);
+    }
+    const bands = [...byLabel.values()].sort((a, b) => b.total - a.total);
+    const total = bands.reduce((sum, band) => sum + band.total, 0);
+    if (!bands.length || total <= 0) continue;
+    breakdowns.push({
+      category, title, total,
+      bands: bands.map(band => ({ ...band, share: band.total / total * 100 }))
+    });
+  }
+  return breakdowns;
+}
+
+export type DerivedInsight = { key: string; label: string; unit: string; total: number; bb: number | null; ny: number | null; note: string };
+
+/**
+ * Outcome ratios derived only from figures already on the page (never invented):
+ * each ratio appears only when both inputs exist and the denominator is above zero.
+ */
+export function buildDerivedInsights(cards: ManualCard[]): DerivedInsight[] {
+  const find = (...labels: string[]) => cards.find(card => labels.includes(card.label.toLowerCase()));
+  const attendance = find('attendance entries');
+  const unique = find('unique people', 'unique participants', 'unique active participants');
+  const programmes = find('programmes', 'programmes conducted');
+  const hours = find('volunteer hours');
+  const repeat = find('repeat participants');
+  const insights: DerivedInsight[] = [];
+  const ratio = (key: string, label: string, unit: string, top?: ManualCard, bottom?: ManualCard, note = 'Derived from the figures above') => {
+    if (!top || !bottom || bottom.total <= 0) return;
+    insights.push({
+      key, label, unit, total: top.total / bottom.total,
+      bb: bottom.bb > 0 ? top.bb / bottom.bb : null,
+      ny: bottom.ny > 0 ? top.ny / bottom.ny : null,
+      note
+    });
+  };
+  ratio('visits-per-person', 'Attendance entries per unique person', 'entries', attendance, unique,
+    'Derived: attendance entries ÷ unique people (people counted once)');
+  ratio('people-per-programme', 'Unique people per programme', 'people', unique, programmes);
+  ratio('attendance-per-programme', 'Attendance entries per programme', 'entries', attendance, programmes);
+  ratio('hours-per-programme', 'Volunteer hours per programme', 'hours', hours, programmes);
+  if (repeat && unique && unique.total > 0) {
+    insights.push({
+      key: 'repeat-share', label: 'Repeat participants', unit: '% of unique participants',
+      total: repeat.total / unique.total * 100,
+      bb: unique.bb > 0 ? repeat.bb / unique.bb * 100 : null,
+      ny: unique.ny > 0 ? repeat.ny / unique.ny * 100 : null,
+      note: 'Derived: repeat participants ÷ unique participants'
+    });
+  }
+  return insights;
 }

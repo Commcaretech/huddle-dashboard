@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseCsv, sampleCsv, validateUpload } from '../shared/csv-upload.js';
-import { buildManualCards, normalizeMeasureTitle } from '../src/manual-cards.ts';
+import { buildDemographicBreakdowns, buildDerivedInsights, buildManualCards, normalizeMeasureTitle } from '../src/manual-cards.ts';
 import type { Centre, Entry } from '../src/api.ts';
 
 const centres: Centre[] = [
@@ -86,14 +86,52 @@ describe('Participant Profiles units', () => {
     expect(byLabel['Attendance entries']).toMatchObject({ total: 141307, unit: 'entries', bb: 65238, ny: 76069 });
     expect(byLabel['Unique active participants']).toMatchObject({ total: 4679, unit: 'people', bb: 2696, ny: 1983 });
   });
-  it('labels age and gender breakdowns in people', () => {
+  it('groups age, gender, ethnicity and language into bar breakdowns, not cards', () => {
     const rows = sampleEntries('participant-profiles');
-    rows.push({
-      id: 'row-age', centreId: 'bb-glow', periodId: 'fy-2026', kind: 'manual',
-      title: '65+', category: 'Age group', status: 'participant-profiles', date: '2026-12-07',
-      dueDate: null, details: { count: '400' }, archived: false
+    const add = (id: string, centreId: string, category: string, title: string, count: string) => rows.push({
+      id, centreId, periodId: 'fy-2026', kind: 'manual', title, category,
+      status: 'participant-profiles', date: '2026-12-07', dueDate: null, details: { count }, archived: false
     });
+    add('row-age', 'bb-glow', 'Age group', '65+', '400');
+    add('row-age-ny', 'ny-glow', 'Age group', '65+', '100');
+    add('row-age-2', 'bb-glow', 'Age group', '50-64', '500');
+    add('row-eth', 'bb-glow', 'Ethnicity', 'Chinese', '700');
+    add('row-eth-2', 'ny-glow', 'Ethnicity', 'Malay', '300');
+    add('row-lang', 'bb-glow', 'Language', 'Mandarin', '600');
+    add('row-gender', 'bb-glow', 'Gender', 'Female', '800');
     const cards = buildManualCards('participant-profiles', rows, centres);
-    expect(cards.find(card => card.label === 'Age group: 65+')).toMatchObject({ total: 400, unit: 'people' });
+    expect(cards.some(card => card.label.includes('65+'))).toBe(false);
+    const breakdowns = buildDemographicBreakdowns(rows, centres);
+    expect(breakdowns.map(item => item.title)).toEqual(['Age', 'Gender', 'Ethnicity', 'Language']);
+    const age = breakdowns.find(item => item.title === 'Age')!;
+    expect(age.total).toBe(1000);
+    expect(age.bands[0]).toMatchObject({ label: '65+', total: 500, bb: 400, ny: 100, share: 50 });
+    const ethnicity = breakdowns.find(item => item.title === 'Ethnicity')!;
+    expect(ethnicity.bands[0]).toMatchObject({ label: 'Chinese', total: 700, share: 70 });
+  });
+  it('imports ethnicity and language rows by CSV', () => {
+    const csv = ['centre_code,category,title,registered,unique,attendance,repeat,new,returning,count',
+      'GLOW_BB,Ethnicity,Chinese,,,,,,,700',
+      'GLOW_NY,Language,Malay,,,,,,,300'].join('\n');
+    const { rows, errors } = validateUpload('participant-profiles', parseCsv(csv), centres);
+    expect(errors).toEqual([]);
+    expect(rows.map(row => (row as { category: string }).category)).toEqual(['Ethnicity', 'Language']);
+  });
+});
+
+
+describe('derived outcome insights', () => {
+  it('derives visits per person from headline figures, overall and by area', () => {
+    const insights = buildDerivedInsights(buildManualCards('kpi-performance', sampleEntries('kpi-performance'), centres));
+    const visits = insights.find(item => item.key === 'visits-per-person')!;
+    expect(visits.total).toBeCloseTo(141307 / 4679, 6);
+    expect(visits.bb).toBeCloseTo(65238 / 2696, 6);
+    expect(visits.ny).toBeCloseTo(76069 / 1983, 6);
+    expect(insights.map(item => item.key)).toContain('hours-per-programme');
+  });
+  it('shows no ratio when an input figure is missing', () => {
+    const rows = sampleEntries('kpi-performance').filter(row => !row.title.startsWith('Unique people'));
+    const insights = buildDerivedInsights(buildManualCards('kpi-performance', rows, centres));
+    expect(insights.some(item => item.key === 'visits-per-person')).toBe(false);
   });
 });

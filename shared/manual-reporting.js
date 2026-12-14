@@ -11,7 +11,9 @@ export const manualReports = {
       {key:'new',label:'New participants',type:'count'}, {key:'returning',label:'Returning participants',type:'count'}
     ]},
     {category:'Age group',label:'age group',fields:[{key:'count',label:'Participants',type:'count',required:true}]},
-    {category:'Gender',label:'gender group',fields:[{key:'count',label:'Participants',type:'count',required:true}]}
+    {category:'Gender',label:'gender group',fields:[{key:'count',label:'Participants',type:'count',required:true}]},
+    {category:'Ethnicity',label:'ethnicity group',fields:[{key:'count',label:'Participants',type:'count',required:true}]},
+    {category:'Language',label:'language group',fields:[{key:'count',label:'Participants',type:'count',required:true}]}
   ],
   'health-data': ['SPPB','MMSE','GT','LC'].map(category=>({category,label:category+' average',fields:[
     {key:'average',label:'Average',type:'decimal',required:true}, {key:'sample',label:'Assessments included',type:'count'},

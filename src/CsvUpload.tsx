@@ -85,7 +85,7 @@ export function CsvUpload({ tab, period, centres, existing, refresh }: {
       setFailure(new Error(failed.join(' ')));
       setResult(`${created} created, ${updated} updated, ${failed.length} failed. Fix the failed rows and upload again.`);
     } else {
-      setResult(`Saved ${created} new and ${updated} updated figures.`);
+      setResult(`Imported ${created} new and ${updated} updated figures.`);
       setRows(null);
       setFileName('');
       if (inputRef.current) inputRef.current.value = '';
@@ -96,20 +96,20 @@ export function CsvUpload({ tab, period, centres, existing, refresh }: {
   return (
     <div className="upload-panel">
       <div className="panel-heading upload-heading">
-        <div><h2>Upload figures (CSV)</h2>
-          <p>Upload up to {MAX_UPLOAD_ROWS} rows for this reporting period. Blank cells mean no value was supplied — they are never stored as zero. Re-uploading a figure updates it instead of duplicating it. Targets are optional; leave them blank when no target exists.</p></div>
+        <div><h3>Import figures (CSV)</h3>
+          <p>Up to {MAX_UPLOAD_ROWS} rows. Blank cells are not zero. Re-importing updates matching figures.</p></div>
       </div>
       <div className="entry-buttons upload-actions">
-        <button type="button" onClick={() => download(`${tab}-template.csv`, templateCsv(tab))}>Download template</button>
-        {sample && <button type="button" onClick={() => loadText(sample, 'verified-sample.csv')}>Load verified sample figures</button>}
-        <label className="upload-file-label">Choose CSV file
+        <label className="upload-file-label primary">Import figures (CSV)
           <input ref={inputRef} type="file" accept=".csv,text/csv" onChange={event => {
             const file = event.target.files?.[0];
             if (file) loadFile(file);
           }} />
         </label>
+        <button type="button" onClick={() => download(`${tab}-template.csv`, templateCsv(tab))}>Download template</button>
+        {sample && <button type="button" onClick={() => loadText(sample, 'verified-sample.csv')}>Load verified sample figures</button>}
       </div>
-      <p className="muted">Columns: {columns.join(', ')}. Centre codes match by code or name, ignoring case, spaces and underscores (for example GLOW_BB, GLOWBB and “GLOW Bukit Batok” are the same centre).{tab === 'manpower' && ' Leave entries need start and end dates, so add them with the form, not by CSV.'}</p>
+      <p className="muted">Columns: {columns.join(', ')}.{tab === 'manpower' && ' Leave entries are form-only (they need start and end dates).'}</p>
       {fileName && <p><strong>File:</strong> {fileName} · {rows?.length ?? 0} rows · {validRows.length} ready to save{invalidCount ? ` · ${invalidCount} with problems` : ''}</p>}
       {errors.length > 0 && <div className="failure" role="alert"><ul>{errors.map((error, index) => <li key={index}>Row {error.row}: {error.message}</li>)}</ul></div>}
       {rows && rows.length > 0 && (
@@ -129,7 +129,7 @@ export function CsvUpload({ tab, period, centres, existing, refresh }: {
       {result && <p role="status">{result}</p>}
       <div className="entry-buttons">
         <button type="button" className="primary" disabled={!validRows.length || saving} onClick={() => void save()}>
-          {saving ? 'Saving…' : `Save ${validRows.length} figure${validRows.length === 1 ? '' : 's'}`}
+          {saving ? 'Saving…' : `Import ${validRows.length} figure${validRows.length === 1 ? '' : 's'}`}
         </button>
         {rows && <button type="button" onClick={() => { setRows(null); setErrors([]); setFileName(''); setResult(''); if (inputRef.current) inputRef.current.value = ''; }}>Clear preview</button>}
       </div>

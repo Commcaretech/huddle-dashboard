@@ -180,10 +180,16 @@ test('operator unlock enables source controls and shows attributed imported figu
   await page.getByRole('button',{name:'Unlock integrations'}).click();
   await expect(page.getByRole('button',{name:'Test connection'})).toBeVisible();
   await page.getByRole('link',{name:'KPI Performance'}).click();
-  await expect(page.getByRole('heading',{name:'GlowBBDashboard reporting'})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'GLOW Bukit Batok'})).toBeVisible();
+  await expect(page.getByText(/GLOW Bukit Batok only/)).toBeVisible();
+  await page.getByText('Detail tables',{exact:true}).click();
+  await page.getByText('Period performance',{exact:true}).click();
   await expect(page.getByRole('row').filter({hasText:'Distinct delivered sessions'}).getByRole('cell',{name:'6 sessions',exact:true})).toBeVisible();
-  await expect(page.getByText('HQ coverage: GLOW Bukit Batok only.')).toBeVisible();
   await page.getByRole('link',{name:'Participant Profiles'}).click();
+  await expect(page.getByRole('heading',{name:'Programme outcome'})).toBeVisible();
+  await expect(page.getByText('Synthetic programme',{exact:true})).toBeVisible();
+  await page.getByText('Detail tables',{exact:true}).click();
+  await page.getByText('Programme rankings',{exact:true}).click();
   await expect(page.getByText('1. Synthetic programme')).toBeVisible();
   await page.getByRole('button',{name:'Show chart'}).click();
   await expect(page.getByRole('meter',{name:'Synthetic programme Attendance entries'})).toBeVisible();
@@ -194,13 +200,14 @@ test('operator unlock enables source controls and shows attributed imported figu
 test('staff can upload KPI figures by CSV and see them as number cards',async({page})=>{
   await page.goto('/kpi-performance');
   await page.getByLabel('Reporting period',{exact:true}).selectOption({label:'2026 Financial Year · 1 Apr 2026 – 31 Mar 2027'});
-  await expect(page.getByRole('heading',{name:'Upload figures (CSV)'})).toBeVisible();
+  await page.getByText('Import or manage figures',{exact:true}).click();
+  await expect(page.getByRole('heading',{name:'Import figures (CSV)'})).toBeVisible();
   await expect(page.getByText('1,267 programmes',{exact:true})).toBeVisible();
   await expect(page.getByText('957 programmes',{exact:true})).toBeVisible();
   await page.getByRole('button',{name:'Load verified sample figures'}).click();
-  await expect(page.getByRole('button',{name:'Save 8 figures'})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Import 8 figures'})).toBeVisible();
   await expect(page.getByText('Update',{exact:true}).first()).toBeVisible();
-  await page.getByRole('button',{name:'Save 8 figures'}).click();
-  await expect(page.getByText('Saved 0 new and 8 updated figures.')).toBeVisible();
+  await page.getByRole('button',{name:'Import 8 figures'}).click();
+  await expect(page.getByText('Imported 0 new and 8 updated figures.')).toBeVisible();
   await expect(page.getByRole('button',{name:'Download template'})).toBeVisible();
 });
